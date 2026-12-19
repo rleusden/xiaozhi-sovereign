@@ -27,6 +27,8 @@ The gateway is responsible for:
 
 It is not intended to be a general AI-agent platform.
 
+An optional Tuya research adapter is being investigated to let [PETRA](https://github.com/rleusden/PETRA) evaluate owner-configured AI agents through a headless TuyaOpen-Core worker. No new backend is operational yet. See [the Tuya/PETRA research architecture](TUYA-PETRA.md) for the proposed boundary, diagrams, security constraints and offline evidence.
+
 ## Minimal wire-protocol surface
 
 The implemented surface is intentionally limited to what the device needs:

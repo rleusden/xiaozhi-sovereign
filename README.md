@@ -29,6 +29,12 @@ The ESP32 does not need to know which provider is selected.
 
 That decision belongs to the gateway.
 
+### Experimental research: Tuya and PETRA
+
+The proposed Tuya backend is primarily a research adapter for [PETRA](https://github.com/rleusden/PETRA), a framework for scenario-driven evaluation of AI toys. It enables investigation of researcher-configured agents without a physical toy, alongside PETRA's physical black-box testing. Native SDK and local audio experiments have passed; cloud activation and gateway/PETRA integration remain unvalidated. Tuya is not an implemented or default backend.
+
+See [Tuya and PETRA research architecture](docs/TUYA-PETRA.md) for the architecture diagrams, rationale, evidence and planned integration.
+
 ---
 
 ## Why this project exists
@@ -216,6 +222,7 @@ MyAI/                      Local AI reference architecture and lessons learned
 docs/SOVEREIGNTY.md        Definition, trust boundaries and data processing
 docs/FIRMWARE.md           Firmware changes and supported hardware
 docs/GATEWAY.md            Gateway responsibilities and hardening
+docs/TUYA-PETRA.md         Experimental Tuya/PETRA research architecture
 RELEASE-v0.1-alpha.md      Original alpha release boundary
 LICENSE                    Licence and attribution for the firmware fork
 GATEWAY_LICENSE            Licence for the independently written gateway
@@ -368,6 +375,7 @@ But the final layer remains physical.
 - [Sovereignty principles and trust boundaries](docs/SOVEREIGNTY.md)
 - [Firmware design and upstream differences](docs/FIRMWARE.md)
 - [Gateway architecture and hardening](docs/GATEWAY.md)
+- [Tuya and PETRA: experimental research architecture and evidence](docs/TUYA-PETRA.md)
 - [Mistral backend: setup, tuning and limits](Docker-Gateway/docs/mistral.md)
 - [MyAI reference architecture](MyAI/README.md)
 - [MyAI architecture](MyAI/architecture.md)
