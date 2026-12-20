@@ -8,6 +8,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 from http import HTTPStatus
 
+from . import __version__
 from .config import Config
 from .compute_node import ComputeNodeManager
 
@@ -47,6 +48,9 @@ class BootstrapServer:
                 await asyncio.wait_for(reader.readexactly(length), timeout=5)
             if method == "GET" and path in {"/healthz", "/readyz"}:
                 await self._respond(writer, HTTPStatus.OK, {"status": "ok"})
+
+            elif path == "/gateway/info":
+                await self._info(writer, method, headers)
 
             elif path in {"/compute/status", "/compute/wake"}:
                 await self._compute(writer, method, path, headers)
@@ -106,6 +110,52 @@ class BootstrapServer:
             if not hmac.compare_digest(device.casefold(), allowed.casefold()):
                 return False
         return True
+
+    async def _info(
+        self,
+        writer: asyncio.StreamWriter,
+        method: str,
+        headers: dict[str, str],
+    ) -> None:
+        if method != "GET":
+            await self._respond(writer, HTTPStatus.METHOD_NOT_ALLOWED, {"error": "method not allowed"})
+            return
+        if not self._authorized(headers):
+            await self._respond(writer, HTTPStatus.UNAUTHORIZED, {"error": "unauthorized"})
+            return
+
+        # Explicit allowlist: never serialize Config or expose prompts,
+        # provider credentials, URLs, device identities or secret paths.
+        config = self.config
+        payload: dict[str, object] = {
+            "schema_version": 1,
+            "gateway_version": __version__,
+            "backend": config.backend,
+            "model": None,
+            "stt_model": None,
+            "tts_model": None,
+            "voice": None,
+            "voice_source": "unknown",
+        }
+        if config.backend == "openai":
+            payload.update(
+                model=config.openai_model,
+                stt_model=config.transcription_model,
+                voice=config.voice,
+                voice_source="configured",
+            )
+        elif config.backend == "mistral":
+            payload.update(
+                model=config.mistral_model,
+                stt_model=config.mistral_stt_model,
+                tts_model=config.mistral_tts_model,
+                voice=config.mistral_voice_id,
+                voice_source="configured" if config.mistral_voice_id else "runtime-selection",
+            )
+        elif config.backend == "local":
+            payload.update(model=config.ollama_model, voice_source="external-service")
+
+        await self._respond(writer, HTTPStatus.OK, payload)
 
     async def _compute(
         self,
