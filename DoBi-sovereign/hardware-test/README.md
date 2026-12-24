@@ -10,11 +10,11 @@ De pinnen in main/config.h zijn hypothesen, ook waar het originele commentaar OK
 
 Gebruik het experimentele exemplaar. Laat het referentie-exemplaar intact.
 De test vervangt bootloader, partitietabel en applicatie. Ook instellingen kunnen verloren gaan.
-Gebruik een ESP-IDF 6.1 terminal met esptool 5. Vervang COM14 door je poort.
+Gebruik een ESP-IDF 6.1 terminal met esptool 5. Vervang COM14 door jouw poort.
 Gebruik uitsluitend native USB Serial/JTAG. GPIO20 en GPIO21 zijn voor de voeding.
 De build weigert andere primaire consoles. Pak de volledige zip in een nieuwe map uit.
 Gebruik de submap dobi met CMakeLists.txt en bootloader_components.
-Op Xandria vanuit die submap:
+In de terminal vanuit die submap:
 
     sudo docker run --rm -v "$PWD:/project" -w /project espressif/idf:v6.1 sh build-verified.sh
 
@@ -27,8 +27,7 @@ Vergelijk een koude start met ingedrukte knop met een reset via de monitor.
 Meet zo mogelijk GPIO21 en de 3,3V-rail gelijktijdig tijdens de eerste 500 ms.
 De melding DoBi 0.3.1 na reset of het menu via ? bevestigt dat de app draait.
 Bij een oude UART-configuratie: kies in idf.py menuconfig de primaire USB Serial/JTAG-console.
-Kopieer na succesvolle build build/merged-binary.bin naar Windows. Gebruik daar
-na de onderstaande back-upcontroles esptool met het actuele COM-nummer.
+Gebruik daarna de onderstaande back-upcontroles met esptool met het actuele COM-nummer.
 
     esptool --chip esp32c3 -p COM14 flash-id
     esptool --chip esp32c3 -p COM14 get-security-info
