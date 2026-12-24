@@ -1,0 +1,65 @@
+# DoBi Sovereign
+
+*The soul is in the software.*
+
+Two identical-looking DoBi robots make it possible to compare the original JoyInside experience with an owner-controlled XiaoZhi implementation. Keep one robot on its original firmware as a reference. The second runs the [offline hardware test](hardware-test/). It has no Wi-Fi, cloud connection or conversational AI yet.
+
+## First milestone · Hardware test v0.3.1
+
+On 24 December 2026 the modified DoBi recorded one second of speech and played it back intelligibly through its own speaker. This validates the local audio path on one AI04-C3 unit. The measurements below are operator observations and serial output. Individual clock lines and amplifier polarity have not been independently measured.
+
+### Reproduce the test
+
+From the repository root, with Docker available:
+
+```sh
+cd DoBi-sovereign/hardware-test
+docker run --rm -v "$PWD:/project" -w /project espressif/idf:v6.1 sh build-verified.sh
+```
+
+The script checks both bootloader hook calls and the bootloader at offset zero in `build/merged-binary.bin`. Read the [backup, flashing and recovery instructions (Dutch)](hardware-test/README.md) before writing. Use the experimental unit only. Keep the original flash dump and device credentials private. Never reuse another unit's backup.
+
+### Hardware evidence
+
+| Test | Observation | Remaining question |
+|---|---|---|
+| Boot | ESP32-C3 rev 0.4, MXIC 8 MiB, ESP-IDF 6.1. USB Serial/JTAG on GPIO18/19 reached the menu. | Repeat cold starts without USB. |
+| Power | GPIO21 driven high before and after bootloader initialization and in the app. | Verify hold and controlled release on battery. USB can mask power loss. |
+| w | GPIO20 read 1 at 0 ms, 0 at 2420 ms and 1 at 2760 ms. Active-low key, approximately 340 ms pressed. | Long-press behavior and debounce. |
+| l | GPIO2 drove four WS2812-compatible LEDs on AI04-RGB-5050-V1.2. GRB setting produced red, green, blue in sequence. | Confirm on further board revisions. |
+| b | GPIO3, ADC1 CH3. Ten samples ranged from 2702 to 2711, mean 2704.3. | Compare with measured battery voltage at multiple charge levels. |
+| i | SDA GPIO0, SCL GPIO1. Address 0x18 returned ID 0x8311. No ACK at 0x19 or 0x40 through 0x43. | No separate ADC identified by this limited scan. |
+| m / p | ES8311, 24 kHz mono, 16-bit. MCLK 8, BCLK 7, WS 5, DIN 6, DOUT 4, PA 10 configured active high. Speech replay confirmed. | Investigate repeated I2S disable errors when reopening the codec. |
+
+LED positions viewed from the front:
+
+| Position | Left | Right |
+|---|---|---|
+| Top | D3 · index 2 | D2 · index 1 |
+| Bottom | D4 · index 3 | D1 · index 0 |
+
+### Audio measurements
+
+| One-second capture | AC RMS | Absolute peak | DC offset |
+|---|---:|---:|---:|
+| m · 1 | 221.2 | 1186 | -112.5 |
+| m · 2 | 973.8 | 4354 | -13.6 |
+| m · 3 | 1327.8 | 7445 | -12.9 |
+| p · audible replay | 3394.9 | 19122 | -13.3 |
+
+Values are PCM sample units. On repeated opens, the log reported `i2s_channel_disable: the channel has not been enabled yet` twice, then the codec opened successfully. Count failures over repeated record/play cycles before enabling continuous conversations.
+
+## Progress log
+
+- **0.1** — Standalone diagnostic based on the [Freenove fork's audio code](../ESP32-Freenove-Firmware/main/audio/). Removed persistent settings and board dependencies.
+- **0.2** — Four physical LEDs, GPIO20 key observation and GPIO21 power control.
+- **0.3** — Early bootloader hooks. The menu became reachable over USB. The previous disconnect alone does not establish a brownout.
+- **0.3.1** — Explicit I2C clock selection and recoverable identification errors. Codec identified and audio loopback confirmed.
+
+## Next milestones
+
+- [ ] Verify battery-only power, shutdown and ADC calibration. Leave GPIO12/13 untouched pending verification.
+- [ ] Resolve the I2S reopen errors and repeat playback tests.
+- [ ] Add a displayless XiaoZhi board with the early latch hook and Wi-Fi provisioning.
+- [ ] Verify conversion to 16 kHz mono Opus, 60 ms frames, OTA bootstrap and WSS against the [Sovereign Gateway](../Docker-Gateway/).
+- [ ] Compare both robots with identical [PETRA](https://github.com/rleusden/PETRA) scenarios. Record firmware, backend, character settings and memory state with each run.
