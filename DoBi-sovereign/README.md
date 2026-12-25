@@ -1,6 +1,11 @@
 # DoBi Sovereign
 
 *The soul is in the software.*
+
+<p align="center">
+  <img src="images/dobi.webp" width="300" alt="Yellow DoBi robot with glowing blue eyes">
+</p>
+
 **Next prototype:** [Interaction firmware](interaction/) adds Wi-Fi status, synchronized eyes and local voice prompts. Hardware validation pending.
 
 
