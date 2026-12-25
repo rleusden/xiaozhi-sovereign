@@ -165,7 +165,7 @@ static bool init_audio() {
 }
 
 static void speak(bool connected) {
-    puts(connected ? "Hallo, ik ben Handige Harry, wat gaan we doen?" : "Configureer de WiFi");
+    puts(connected ? "Hallo, ik ben Handige Harry, jouw virtuele maatje." : "Configureer de WiFi");
     Clip clip = connected ? prompt_greeting : prompt_wifi;
     if (!clip.length) { puts("Missing local WAV"); return; }
     if (!init_audio()) return;

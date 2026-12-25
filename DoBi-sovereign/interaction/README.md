@@ -17,7 +17,7 @@ Put the following files in this project's audio directory before building. Use u
 
 | File | Text |
 |---|---|
-| audio/greeting.wav | Hallo, ik ben Handige Harry, wat gaan we doen? |
+| audio/greeting.wav | Hallo, ik ben Handige Harry, jouw virtuele maatje. |
 | audio/wifi.wav | Configureer de WiFi |
 
 Run the build again after changing either recording. The packer embeds PCM in flash and playback uses 480-sample blocks. Missing files produce a serial message only. The recordings are ignored by Git. Keep built images private as they contain the voice.
