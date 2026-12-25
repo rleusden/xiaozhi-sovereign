@@ -27,4 +27,4 @@ def pack(path):
 if __name__ == "__main__":
     root = Path(__file__).parent
     Path(sys.argv[1]).write_text("".join(pack(root / name) for name in
-                                        ("greeting.wav", "wifi.wav")))
+                                        ("greeting.wav", "wifi.wav", "shutdown.wav")))

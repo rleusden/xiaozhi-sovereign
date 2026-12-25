@@ -9,6 +9,7 @@
 #include "es8311_audio_codec.h"
 #include "behavior.h"
 #include "esp_timer.h"
+#include "esp_system.h"
 #include "esp_wifi.h"
 #include "esp_netif.h"
 #include "esp_event.h"
@@ -43,13 +44,7 @@ static bool identify() {
         if (!i2c_ok("init", i2c_new_master_bus(&b, &candidate))) return false;
         bus = candidate;
     }
-    bool found = false;
-    for (int a : {0x18,0x19,0x40,0x41,0x42,0x43}) {
-        auto err = i2c_master_probe(bus,a,60);
-        if (a == AUDIO_CODEC_ES8311_ADDR && err == ESP_OK) found = true;
-        printf("I2C %02x %s\n",a,esp_err_to_name(err));
-    }
-    if (!found) { puts("No ACK at codec address, skipping ID"); return false; }
+    if (!i2c_ok("ES8311 probe", i2c_master_probe(bus, AUDIO_CODEC_ES8311_ADDR, 60))) return false;
     i2c_device_config_t cfg{};
     cfg.dev_addr_length = I2C_ADDR_BIT_LEN_7;
     cfg.device_address = AUDIO_CODEC_ES8311_ADDR;
@@ -65,7 +60,7 @@ static bool identify() {
         id=(id<<8)|value;
     }
     if (!i2c_ok("remove", i2c_master_bus_rm_device(dev)) || !complete) return false;
-    printf("ID=%04x expected 8311\n",id);
+    if (id != 0x8311) printf("ID=%04x expected 8311\n",id);
     return id==0x8311;
 }
 
@@ -106,8 +101,8 @@ static void show(Eyes color) {
     static_assert(BUILTIN_LED_NUM == 4);
     for (auto eye : {right_eye, left_eye}) {
         for (int j = 0; j < 2; ++j) {
-            ESP_ERROR_CHECK(led_strip_set_pixel(strip, eye[j], color == Eyes::red ? 12 : 0,
-                            color == Eyes::green ? 12 : 0, color == Eyes::blue ? 12 : 0));
+            ESP_ERROR_CHECK(led_strip_set_pixel(strip, eye[j], (color == Eyes::red || color == Eyes::release_key) ? 12 : 0,
+                            color == Eyes::green ? 12 : 0, (color == Eyes::blue || color == Eyes::release_key) ? 12 : 0));
         }
     }
     ESP_ERROR_CHECK(led_strip_refresh(strip));
@@ -149,24 +144,81 @@ static void start_wifi() {
     ESP_ERROR_CHECK(esp_wifi_start());
 }
 
-static Es8311AudioCodec *codec;
+static int volume = 50;
+static Button key;
+static Hold hold;
+static LocalLimits limits;
+[[noreturn]] static void power_off(bool manual = false) {
+    // Stay latched during shutdown. Never return to the idle LED loop.
+    gpio_set_level(AUDIO_CODEC_PA_PIN, 0);
+    if (manual) {
+        show(Eyes::release_key);
+        puts("OFF requested: release GPIO20");
+        esp_wifi_stop();
+    } else {
+        show(Eyes::dark);
+    }
+    ReleaseGate gate;
+    while (!gate.ready(gpio_get_level(POWER_KEY_GPIO) == 0, now_ms())) {
+        wait_ms(10);
+    }
+    show(Eyes::dark);
+    puts("OFF: GPIO20 released for 300 ms, dropping GPIO21");
+    ESP_ERROR_CHECK(gpio_set_level(POWER_LATCH_GPIO, 0));
+    wait_ms(2000);
+    puts("OFF: CPU still powered after 2 seconds (USB or latch)");
+    for (;;) wait_ms(1000);
+}
+static bool poll_key() {
+    const auto ms = now_ms();
+    bool down = gpio_get_level(POWER_KEY_GPIO) == 0;
+    bool released = key.released(down, ms);
+    if (hold.shutdown(key.stable, ms) && down) power_off(true);
+    return released;
+}
+
+static void menu() {
+    printf("\nDoBi interaction 0.4.6 | WiFi %s | volume %d\n",
+           online.load() ? "online" : "offline", volume);
+    puts("w WiFi instellen | ? menu | +/- volume | h melding | m microfoon 3s");
+    puts("Aan/uit 5 s vasthouden, loslaten bij paarse ogen.");
+}
+
+// The codec driver stops both channels on close. Restore the same I2S
+// state as on first open before the driver's reconfiguration sequence.
+class PromptCodec : public Es8311AudioCodec {
+public:
+    using Es8311AudioCodec::Es8311AudioCodec;
+    bool resume() {
+        auto tx = i2s_channel_enable(tx_handle_);
+        auto rx = i2s_channel_enable(rx_handle_);
+        if ((tx == ESP_OK || tx == ESP_ERR_INVALID_STATE) &&
+            (rx == ESP_OK || rx == ESP_ERR_INVALID_STATE)) return true;
+        printf("I2S resume TX %s RX %s\n", esp_err_to_name(tx), esp_err_to_name(rx));
+        if (tx == ESP_OK) i2s_channel_disable(tx_handle_);
+        if (rx == ESP_OK) i2s_channel_disable(rx_handle_);
+        return false;
+    }
+};
+static PromptCodec *codec;
 static bool init_audio() {
-    if (codec) return true;
+    if (codec) return codec->resume();
     if (!identify()) return false;
     ESP_ERROR_CHECK(gpio_set_level(AUDIO_CODEC_PA_PIN, 0));
     ESP_ERROR_CHECK(gpio_set_direction(AUDIO_CODEC_PA_PIN, GPIO_MODE_OUTPUT));
-    codec = new Es8311AudioCodec(bus, AUDIO_CODEC_I2C_PORT,
+    codec = new PromptCodec(bus, AUDIO_CODEC_I2C_PORT,
         AUDIO_INPUT_SAMPLE_RATE, AUDIO_OUTPUT_SAMPLE_RATE,
         AUDIO_I2S_GPIO_MCLK, AUDIO_I2S_GPIO_BCLK, AUDIO_I2S_GPIO_WS,
         AUDIO_I2S_GPIO_DOUT, AUDIO_I2S_GPIO_DIN, GPIO_NUM_NC,
         ES8311_CODEC_DEFAULT_ADDR, AUDIO_CODEC_USE_MCLK, AUDIO_CODEC_PA_INVERTED);
-    codec->SetOutputVolume(20);
+    codec->SetOutputVolume(volume);
     return true;
 }
 
-static void speak(bool connected) {
-    puts(connected ? "Hallo, ik ben Handige Harry, jouw virtuele maatje." : "Configureer de WiFi");
-    Clip clip = connected ? prompt_greeting : prompt_wifi;
+static void speak(bool connected, bool bedtime = false) {
+    puts(bedtime ? "Ik ben moe. Ik ga even slapen." :
+        (connected ? "Hallo, ik ben Handige Harry, jouw virtuele maatje." : "Configureer de WiFi"));
+    Clip clip = bedtime ? prompt_shutdown : (connected ? prompt_greeting : prompt_wifi);
     if (!clip.length) { puts("Missing local WAV"); return; }
     if (!init_audio()) return;
     codec->EnableOutput(true);
@@ -178,6 +230,8 @@ static void speak(bool connected) {
     for (size_t pos = 0; pos < clip.length; pos += 480) {
         block.resize(std::min<size_t>(480, clip.length - pos));
         std::copy_n(clip.data + pos, block.size(), block.begin());
+        if (!bedtime && limits.due(now_ms()) != Limit::none) break;
+        if (!bedtime) poll_key();
         codec->OutputData(block);
     }
     wait_ms(100);
@@ -191,7 +245,11 @@ static void listen() {
     if (!codec->input_enabled()) return;
     show(eyes(online.load(), Activity::listening, 0));
     std::vector<int16_t> block(480);
-    for (int i = 0; i < 150; ++i) codec->InputData(block);
+    for (int i = 0; i < 150; ++i) {
+        if (limits.due(now_ms()) != Limit::none) break;
+        poll_key();
+        codec->InputData(block);
+    }
     codec->EnableInput(false);
 }
 
@@ -213,20 +271,20 @@ struct Setup {
         online = false;
         connecting = false;
         field = 1;
-        puts("SSID + Enter, then WPA2 password + Enter. ESC cancels.");
+        puts("WiFi instellen (RAM) | ESC annuleert | SSID + Enter:");
     }
     void feed(int ch) {
-        if (ch == 27) { reset(); return; }
+        if (ch == 27) { reset(); menu(); return; }
         auto dest = field == 1 ? config.sta.ssid : config.sta.password;
         if (ch == 8 || ch == 127) { if (count && --count < (field == 1 ? 32U : 63U)) dest[count] = 0; return; }
         if (ch == '\r' || ch == '\n') {
             if (!count) return;
             if (field == 1 && count > 32) { puts("Invalid SSID length"); count = 0; config = {}; return; }
-            if (field == 1) { field = 2; count = 0; puts("Password:"); return; }
+            if (field == 1) { field = 2; count = 0; puts("WPA2-wachtwoord + Enter (invoer verborgen):"); return; }
             if (count < 8 || count > 63) { puts("Invalid password length"); reset(); return; }
             config.sta.threshold.authmode = WIFI_AUTH_WPA2_PSK;
             configured = esp_wifi_set_config(WIFI_IF_STA, &config) == ESP_OK;
-            if (!configured) puts("Wi-Fi configuration rejected");
+            puts(configured ? "WiFi verbinden..." : "WiFi geweigerd. Typ w.");
             reset();
         } else if (ch >= 32) {
             if (count < (field == 1 ? 32U : 63U)) dest[count] = ch;
@@ -237,17 +295,32 @@ struct Setup {
 
 extern "C" void app_main() {
     hold_power();
+    printf("BOOT DoBi 0.4.6 reset=%d\n", static_cast<int>(esp_reset_reason()));
     setvbuf(stdin, nullptr, _IONBF, 0);
     show(Eyes::blue);
     start_wifi();
-    puts("DoBi interaction | w Wi-Fi setup | m listen 3s | h local prompt");
+    menu();
+    int64_t reminder = now_ms() + 10000;
+    bool previous = false;
     Setup setup;
-    Button key;
+
     int64_t retry = 0;
     Eyes last = Eyes::blue;
     for (;;) {
         auto ms = now_ms();
+        Limit limit = limits.due(ms);
+        if (limit != Limit::none) {
+            puts(limit == Limit::idle ? "Idle timeout" : "Session limit");
+            esp_wifi_stop();
+            speak(false, true);
+            power_off();
+        }
         bool connected = online.load() && !setup.field;
+        if (connected != previous || (!setup.field && !connected && ms >= reminder)) {
+            if (!setup.field) menu();
+            previous = connected;
+            reminder = ms + 10000;
+        }
         auto next = eyes(connected, Activity::idle, ms);
         if (next != last) { show(next); last = next; }
         if (setup.configured && !connected && !connecting.load() && ms >= retry) {
@@ -257,12 +330,23 @@ extern "C" void app_main() {
         }
         clearerr(stdin);
         int ch = getchar();
-        if (setup.field && ch >= 0) { setup.feed(ch); ch = -1; }
-        if (ch == 'w') { setup.begin(); connected = false; }
-        if (key.released(gpio_get_level(POWER_KEY_GPIO) == 0, ms) || ch == 'h' || ch == 'm') {
+        if (setup.field && ch >= 0) { limits.activity(ms); setup.feed(ch); ch = -1; }
+        if (ch == '?' || ch == 'W' || ch == 'w') {
+            if (ch == '?') menu();
+            else ch = 'w';
+        }
+        if (ch == '+' || ch == '-') {
+            volume = std::clamp(volume + (ch == '+' ? 5 : -5), 5, 75);
+            if (codec) codec->SetOutputVolume(volume);
+            menu();
+        }
+        if (ch == 'w') { limits.activity(ms); setup.begin(); connected = false; }
+        if ((poll_key() && !setup.field) || ch == 'h' || ch == 'm') {
+            limits.activity(ms);
             if (ch == 'm') listen(); else speak(connected);
             last = eyes(online.load() && !setup.field, Activity::idle, now_ms());
             show(last);
+            menu();
         }
         wait_ms(10);
     }

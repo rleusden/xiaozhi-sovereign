@@ -6,10 +6,17 @@
   <img src="images/dobi.webp" width="300" alt="Yellow DoBi robot with glowing blue eyes">
 </p>
 
-**Next prototype:** [Interaction firmware](interaction/) adds Wi-Fi status, synchronized eyes and local voice prompts. Hardware validation pending.
+## [Interaction firmware v0.4.6](interaction/) · 25 December 2026
 
+One DoBi retains the original JoyInside firmware for comparison. The second runs the ESP32-C3 interaction prototype with Wi-Fi setup over USB, synchronized eyes and local audio. Gateway conversations are still planned.
 
-Two identical-looking DoBi robots make it possible to compare the original JoyInside experience with an owner-controlled XiaoZhi implementation. Keep one robot on its original firmware as a reference. The second runs the [offline hardware test](hardware-test/). It has no Wi-Fi, cloud connection or conversational AI yet.
+**Manual shutdown passed on battery and with USB connected.** Hold the power key for five seconds until the eyes turn purple, then release. After 300 ms of stable release, the application drops GPIO21. The USB trace recorded a brownout and disconnect. The operator observed no unwanted restart on either supply. These tests establish functional shutdown on one unit. Standby current was not measured.
+
+The interaction bootloader now holds GPIO21 low for up to 500 ms on selected reset paths when the key is released. Brownout protection remains enabled. Flash the complete merged image. The separate [hardware test](hardware-test/) retains its original bootloader.
+
+Earlier 0.4.x tests confirmed Wi-Fi association, DHCP, local greeting playback and green-to-blue eye transitions. The 15-minute idle shutdown sequence was observed on v0.4.2. Repeat it on v0.4.6 and verify the 60-minute session limit. The [persistent daily quota](https://github.com/rleusden/xiaozhi-sovereign/issues/6) is separate.
+
+The default volume is 50. Supply your own three local WAV files as described in the [build instructions](interaction/README.md). Voice recordings and compiled images are excluded.
 
 ## First milestone · Hardware test v0.3.1
 
@@ -65,8 +72,8 @@ Values are PCM sample units. On repeated opens, the log reported `i2s_channel_di
 
 ## Next milestones
 
-- [ ] Verify battery-only power, shutdown and ADC calibration. Leave GPIO12/13 untouched pending verification.
-- [ ] Resolve the I2S reopen errors and repeat playback tests.
+- [ ] Repeat cold starts and automatic shutdown on battery and calibrate the ADC. Leave GPIO12/13 untouched pending verification.
+- [ ] Regression-test repeated I2S reopen cycles after the interaction firmware fix.
 - [ ] Add a displayless XiaoZhi board with the early latch hook and Wi-Fi provisioning.
 - [ ] Verify conversion to 16 kHz mono Opus, 60 ms frames, OTA bootstrap and WSS against the [Sovereign Gateway](../Docker-Gateway/).
 - [ ] Compare both robots with identical [PETRA](https://github.com/rleusden/PETRA) scenarios. Record firmware, backend, character settings and memory state with each run.

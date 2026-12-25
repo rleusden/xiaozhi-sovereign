@@ -1,6 +1,6 @@
-# DoBi interaction · experimental firmware
+# DoBi interaction · 0.4.6 experimental firmware
 
-This separate ESP-IDF project shares the [hardware test](../hardware-test/) codec, pin map and early power latch. Keep both directories side by side. No gateway, cloud speech or automatic recording is used.
+This separate ESP-IDF project shares the [hardware test](../hardware-test/) codec and pin map. Keep both directories side by side. No gateway, cloud speech or automatic recording is used.
 
 | State | Both eyes |
 |---|---|
@@ -19,6 +19,7 @@ Put the following files in this project's audio directory before building. Use u
 |---|---|
 | audio/greeting.wav | Hallo, ik ben Handige Harry, jouw virtuele maatje. |
 | audio/wifi.wav | Configureer de WiFi |
+| audio/shutdown.wav | Ik ben moe. Ik ga even slapen. |
 
 Run the build again after changing either recording. The packer embeds PCM in flash and playback uses 480-sample blocks. Missing files produce a serial message only. The recordings are ignored by Git. Keep built images private as they contain the voice.
 
@@ -39,10 +40,33 @@ This changes the factory partition size. Use the complete interaction/build/merg
 4. Type m to capture and discard three seconds of microphone samples locally. Check both eyes are red during capture.
 5. Turn off the access point. Check blue blinking resumes and the next press selects the offline message.
 
-Audio operations block the diagnostic loop. Key presses during playback may be missed. No long-press shutdown, provisioning portal or gateway conversation is implemented here.
+Hold for five seconds until the eyes turn purple, then release. GPIO21 stays high until GPIO20 has been released continuously for 300 ms. A stuck key prevents physical shutdown. This delay precedes power loss and cannot block a subsequent cold boot. USB may keep the device powered in a halted state until reset. Short taps during audio are ignored. Type ? for help, + or - for volume (default 50). Offline help repeats every ten seconds outside setup. Wi-Fi setup uses USB only. No provisioning portal or gateway conversation is implemented here.
 
 Host regression test from this directory:
 
 ```sh
 g++ -std=c++17 tests/behavior.cc -o /tmp/dobi-eyes && /tmp/dobi-eyes
 ```
+
+## Local automatic shutdown
+
+After 15 minutes without a short press, h/m or Wi-Fi setup input, or at 60 minutes
+of uptime, stop interaction, stop Wi-Fi, play shutdown.wav locally, then release
+GPIO21. USB power may keep the device in the halted state. Holding the key for
+5 seconds still requests immediate manual shutdown. Limits use ESP timer uptime
+and reset on reboot. This is a per-session prototype, not a daily quota. A missing
+clip skips playback. This software timer depends on a running application and
+working drivers. Test both cutoffs on battery. Change idle_ms and max_ms in
+main/behavior.h for accelerated tests.
+
+## 0.4.6 battery shutdown experiment
+
+Build and flash the entire merged image including the new interaction bootloader.
+On power-on, brownout, power glitch or software reset with GPIO20 released,
+the second-stage loader drives GPIO21 low for up to approximately 500 ms
+before resuming if still powered. Holding the key skips the delay. USB reset
+codes bypass it. Brownout protection stays on. This can affect normal unattended
+startup and software restarts on battery. ROM activity precedes this hook.
+Validate on battery: hold through startup, release, wait for blue, hold until
+purple, release and observe for 10 seconds. Repeat and check cold start.
+If it restarts, scope GPIO21 and the 3.3 V rail before further tuning.

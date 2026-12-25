@@ -6,7 +6,7 @@ idf_component_register(SRCS "interaction.cc" "${hw}/audio_codec.cc" "${hw}/es831
 if(NOT CMAKE_BUILD_EARLY_EXPANSION)
     idf_build_get_property(PYTHON PYTHON)
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-        "${audio}/greeting.wav" "${audio}/wifi.wav" "${audio}/pack.py")
+        "${audio}/greeting.wav" "${audio}/wifi.wav" "${audio}/shutdown.wav" "${audio}/pack.py")
     execute_process(COMMAND "${PYTHON}" "${audio}/pack.py" "${CMAKE_CURRENT_BINARY_DIR}/prompts.h"
         COMMAND_ERROR_IS_FATAL ANY)
     target_include_directories(${COMPONENT_LIB} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
