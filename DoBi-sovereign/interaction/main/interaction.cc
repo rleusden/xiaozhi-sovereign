@@ -11,6 +11,7 @@
 #include "esp_timer.h"
 #include "esp_system.h"
 #include "esp_wifi.h"
+#include "esp_wifi_default.h"
 #include "esp_netif.h"
 #include "esp_event.h"
 #include "nvs_flash.h"
@@ -125,7 +126,7 @@ static void network_event(void*, esp_event_base_t base, int32_t id, void*) {
 }
 
 static void start_wifi() {
-    // No implicit erase of NVS and no persistence of test credentials.
+    // Wi-Fi driver uses RAM. Persist only verified credentials in our own namespace.
     ESP_ERROR_CHECK(nvs_flash_init());
     ESP_ERROR_CHECK(esp_netif_init());
     ESP_ERROR_CHECK(esp_event_loop_create_default());
@@ -148,6 +149,13 @@ static int volume = 50;
 static Button key;
 static Hold hold;
 static LocalLimits limits;
+static bool manual_pending = false;
+static void speak(bool connected, bool bedtime = false, bool manual = false);
+static void await_release() {
+    ReleaseGate gate;
+    while (!gate.ready(gpio_get_level(POWER_KEY_GPIO) == 0, now_ms())) wait_ms(10);
+}
+
 [[noreturn]] static void power_off(bool manual = false) {
     // Stay latched during shutdown. Never return to the idle LED loop.
     gpio_set_level(AUDIO_CODEC_PA_PIN, 0);
@@ -155,13 +163,13 @@ static LocalLimits limits;
         show(Eyes::release_key);
         puts("OFF requested: release GPIO20");
         esp_wifi_stop();
+        await_release();
+        speak(false, false, true);
+        if (gpio_get_level(POWER_KEY_GPIO) == 0) show(Eyes::release_key);
     } else {
         show(Eyes::dark);
     }
-    ReleaseGate gate;
-    while (!gate.ready(gpio_get_level(POWER_KEY_GPIO) == 0, now_ms())) {
-        wait_ms(10);
-    }
+    await_release();
     show(Eyes::dark);
     puts("OFF: GPIO20 released for 300 ms, dropping GPIO21");
     ESP_ERROR_CHECK(gpio_set_level(POWER_LATCH_GPIO, 0));
@@ -173,14 +181,15 @@ static bool poll_key() {
     const auto ms = now_ms();
     bool down = gpio_get_level(POWER_KEY_GPIO) == 0;
     bool released = key.released(down, ms);
-    if (hold.shutdown(key.stable, ms) && down) power_off(true);
+    if (hold.shutdown(key.stable, ms) && down) manual_pending = true;
     return released;
 }
 
 static void menu() {
-    printf("\nDoBi interaction 0.4.6 | WiFi %s | volume %d\n",
+    printf("\nDoBi interaction 0.5.5 | WiFi %s | volume %d\n",
            online.load() ? "online" : "offline", volume);
     puts("w WiFi instellen | ? menu | +/- volume | h melding | m microfoon 3s");
+    puts("a tijdelijk wifi-portaal | f vergeet wifi | g gatewaytest | v gesprek");
     puts("Aan/uit 5 s vasthouden, loslaten bij paarse ogen.");
 }
 
@@ -215,10 +224,11 @@ static bool init_audio() {
     return true;
 }
 
-static void speak(bool connected, bool bedtime = false) {
-    puts(bedtime ? "Ik ben moe. Ik ga even slapen." :
+static void speak(bool connected, bool bedtime, bool manual) {
+    const bool closing = bedtime || manual;
+    puts(manual ? "Fijn dat je er was. Tot de volgende keer!" : bedtime ? "Ik ben moe. Ik ga even slapen." :
         (connected ? "Hallo, ik ben Handige Harry, jouw virtuele maatje." : "Configureer de WiFi"));
-    Clip clip = bedtime ? prompt_shutdown : (connected ? prompt_greeting : prompt_wifi);
+    Clip clip = manual ? prompt_power_off : bedtime ? prompt_shutdown : (connected ? prompt_greeting : prompt_wifi);
     if (!clip.length) { puts("Missing local WAV"); return; }
     if (!init_audio()) return;
     codec->EnableOutput(true);
@@ -230,8 +240,8 @@ static void speak(bool connected, bool bedtime = false) {
     for (size_t pos = 0; pos < clip.length; pos += 480) {
         block.resize(std::min<size_t>(480, clip.length - pos));
         std::copy_n(clip.data + pos, block.size(), block.begin());
-        if (!bedtime && limits.due(now_ms()) != Limit::none) break;
-        if (!bedtime) poll_key();
+        if (!closing && limits.due(now_ms()) != Limit::none) break;
+        if (!closing) { poll_key(); if (manual_pending) break; }
         codec->OutputData(block);
     }
     wait_ms(100);
@@ -248,33 +258,60 @@ static void listen() {
     for (int i = 0; i < 150; ++i) {
         if (limits.due(now_ms()) != Limit::none) break;
         poll_key();
+        if (manual_pending) break;
         codec->InputData(block);
     }
     codec->EnableInput(false);
 }
 
+#include "gateway.hpp"
+#include "portal.hpp"
+#include "storage.hpp"
+#include "esp_netif_sntp.h"
+static bool clock_started;
+static void check_clock() {
+    if (!clock_started) {
+        esp_sntp_config_t cfg=ESP_NETIF_SNTP_DEFAULT_CONFIG(time_server);
+        clock_started=esp_netif_sntp_init(&cfg)==ESP_OK;
+        puts(clock_started ? "SNTP started" : "SNTP unavailable");
+    }
+}
 // USB console only. Read two lines without printing their contents.
 struct Setup {
     wifi_config_t config{};
     int field = 0;
     size_t count = 0;
     bool configured = false;
+    bool pending = false;
+    void disconnect() {
+        esp_wifi_disconnect();
+        online = false;
+        connecting = false;
+        configured = pending = false;
+        reset();
+    }
+    void apply(wifi_config_t& cfg, bool save) {
+        configured = esp_wifi_set_config(WIFI_IF_STA,&cfg)==ESP_OK;
+        pending = save && configured;
+        puts(configured ? "WiFi verbinden..." : "WiFi geweigerd. Typ w.");
+    }
+    void restore() {
+        wifi_config_t cfg{};
+        if (stored(&cfg,false)) { puts("WiFi NVS loaded"); apply(cfg,false); }
+        else puts("WiFi NVS missing or unreadable");
+    }
     void reset() {
         config = {};
         count = 0;
         field = 0;
     }
     void begin() {
-        configured = false;
-        reset();
-        esp_wifi_disconnect();
-        online = false;
-        connecting = false;
+        disconnect();
         field = 1;
-        puts("WiFi instellen (RAM) | ESC annuleert | SSID + Enter:");
+        puts("WiFi instellen (opslag na DHCP) | ESC annuleert | SSID + Enter:");
     }
     void feed(int ch) {
-        if (ch == 27) { reset(); menu(); return; }
+        if (ch == 27) { reset(); restore(); menu(); return; }
         auto dest = field == 1 ? config.sta.ssid : config.sta.password;
         if (ch == 8 || ch == 127) { if (count && --count < (field == 1 ? 32U : 63U)) dest[count] = 0; return; }
         if (ch == '\r' || ch == '\n') {
@@ -283,8 +320,7 @@ struct Setup {
             if (field == 1) { field = 2; count = 0; puts("WPA2-wachtwoord + Enter (invoer verborgen):"); return; }
             if (count < 8 || count > 63) { puts("Invalid password length"); reset(); return; }
             config.sta.threshold.authmode = WIFI_AUTH_WPA2_PSK;
-            configured = esp_wifi_set_config(WIFI_IF_STA, &config) == ESP_OK;
-            puts(configured ? "WiFi verbinden..." : "WiFi geweigerd. Typ w.");
+            apply(config,true);
             reset();
         } else if (ch >= 32) {
             if (count < (field == 1 ? 32U : 63U)) dest[count] = ch;
@@ -295,14 +331,20 @@ struct Setup {
 
 extern "C" void app_main() {
     hold_power();
-    printf("BOOT DoBi 0.4.6 reset=%d\n", static_cast<int>(esp_reset_reason()));
+    printf("BOOT DoBi 0.5.5 reset=%d\n", static_cast<int>(esp_reset_reason()));
     setvbuf(stdin, nullptr, _IONBF, 0);
     show(Eyes::blue);
     start_wifi();
     menu();
     int64_t reminder = now_ms() + 10000;
     bool previous = false;
+    bool armed = gpio_get_level(POWER_KEY_GPIO) != 0;
     Setup setup;
+    setup.restore();
+    bool clock_reported=false;
+    uint8_t mac[6]{};
+    if (esp_read_mac(mac,ESP_MAC_WIFI_STA)==ESP_OK)
+        printf("Device-Id %02x:%02x:%02x:%02x:%02x:%02x\n",mac[0],mac[1],mac[2],mac[3],mac[4],mac[5]);
 
     int64_t retry = 0;
     Eyes last = Eyes::blue;
@@ -315,7 +357,32 @@ extern "C" void app_main() {
             speak(false, true);
             power_off();
         }
-        bool connected = online.load() && !setup.field;
+        if (portal::server) {
+            wifi_config_t incoming{};
+            if (xQueueReceive(portal::submitted,&incoming,0)==pdTRUE) {
+                wait_ms(250);
+                portal::close();
+                setup.apply(incoming,true);
+                retry=0;
+            } else if (ms>=portal::deadline) {
+                portal::close();
+                setup.restore();
+            }
+        }
+        bool connected = online.load() && !setup.field && !portal::server;
+        if (connected) {
+            check_clock();
+            if (setup.pending) {
+                wifi_config_t cfg{};
+                const bool saved=esp_wifi_get_config(WIFI_IF_STA,&cfg)==ESP_OK && stored(&cfg,true);
+                puts(saved?"WiFi stored in NVS":"WiFi save failed");
+                setup.pending=false;
+            }
+            if (!clock_reported && time(nullptr)>=1704067200) {
+                printf("Clock ready epoch=%lld\n",(long long)time(nullptr));
+                clock_reported=true;
+            }
+        }
         if (connected != previous || (!setup.field && !connected && ms >= reminder)) {
             if (!setup.field) menu();
             previous = connected;
@@ -329,8 +396,22 @@ extern "C" void app_main() {
             if (esp_wifi_connect() != ESP_OK) connecting = false;
         }
         clearerr(stdin);
-        int ch = getchar();
+        int ch = harry::pending_command;
+        harry::pending_command=-1;
+        if (ch<0) ch=getchar();
         if (setup.field && ch >= 0) { limits.activity(ms); setup.feed(ch); ch = -1; }
+        if (ch=='a' && !portal::server) {
+            limits.activity(ms);
+            setup.disconnect();
+            portal::open();
+            connected=false;
+        }
+        if (ch=='f') {
+            if(portal::server) portal::close();
+            setup.disconnect();
+            puts(stored(nullptr,true)?"WiFi forgotten":"NVS error");
+            connected=false;
+        }
         if (ch == '?' || ch == 'W' || ch == 'w') {
             if (ch == '?') menu();
             else ch = 'w';
@@ -340,10 +421,21 @@ extern "C" void app_main() {
             if (codec) codec->SetOutputVolume(volume);
             menu();
         }
-        if (ch == 'w') { limits.activity(ms); setup.begin(); connected = false; }
-        if ((poll_key() && !setup.field) || ch == 'h' || ch == 'm') {
+        if (ch == 'w') { if(portal::server) portal::close(); limits.activity(ms); setup.begin(); connected = false; }
+        const bool released = poll_key();
+        const bool requested = released && armed;
+        if (!key.stable && gpio_get_level(POWER_KEY_GPIO) != 0) armed = true;
+        if (manual_pending) power_off(true);
+        if ((requested && !setup.field) || ch == 'h' || ch == 'm' || ch == 'v' || ch == 'g') {
             limits.activity(ms);
-            if (ch == 'm') listen(); else speak(connected);
+            if (ch == 'm') listen();
+            else if (ch=='h' || !connected) speak(connected);
+            else {
+                if (requested) speak(true);
+                if (!manual_pending && limits.due(now_ms())==Limit::none)
+                    harry::talk(ch=='g');
+            }
+            if (manual_pending) power_off(true);
             last = eyes(online.load() && !setup.field, Activity::idle, now_ms());
             show(last);
             menu();

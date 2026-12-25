@@ -6,9 +6,17 @@
   <img src="images/dobi.webp" width="300" alt="Yellow DoBi robot with glowing blue eyes">
 </p>
 
-## [Interaction firmware v0.4.6](interaction/) · 25 December 2026
+## [Interaction firmware v0.5.5](interaction/) · 25 December 2026
 
-One DoBi retains the original JoyInside firmware for comparison. The second runs the ESP32-C3 interaction prototype with Wi-Fi setup over USB, synchronized eyes and local audio. Gateway conversations are still planned.
+The ESP32-C3 now connects to the [Sovereign Gateway](../Docker-Gateway/) over HTTPS and WSS. After each reply the microphone switches off. Tap the button or type `v` within 30 seconds to ask another question on the same connection.
+
+**Hardware test.** With the local Qwen 2.5 7B backend, the gateway logged five completed replies on one connection. It disconnected 30 seconds after the final reply. A separate session showed the same idle interval. Recall of a name was unreliable. A completed gateway response alone does not verify audible playback.
+
+Configure your own endpoints before building. Voice recordings are private and optional. See the [build and test notes](interaction/README.md).
+
+## Interaction firmware v0.4.6 · 25 December 2026
+
+One DoBi retains the original JoyInside firmware for comparison. The second runs the ESP32-C3 interaction prototype with Wi-Fi setup over USB, synchronized eyes and local audio. Gateway conversations were added in v0.5.x.
 
 **Manual shutdown passed on battery and with USB connected.** Hold the power key for five seconds until the eyes turn purple, then release. After 300 ms of stable release, the application drops GPIO21. The USB trace recorded a brownout and disconnect. The operator observed no unwanted restart on either supply. These tests establish functional shutdown on one unit. Standby current was not measured.
 
@@ -65,6 +73,8 @@ Values are PCM sample units. On repeated opens, the log reported `i2s_channel_di
 
 ## Progress log
 
+- 2026-12-25 · v0.5.5 · Multi-turn WSS verified on hardware with a 30-second idle timeout.
+
 - **0.1** — Standalone diagnostic based on the [Freenove fork's audio code](../ESP32-Freenove-Firmware/main/audio/). Removed persistent settings and board dependencies.
 - **0.2** — Four physical LEDs, GPIO20 key observation and GPIO21 power control.
 - **0.3** — Early bootloader hooks. The menu became reachable over USB. The previous disconnect alone does not establish a brownout.
@@ -75,5 +85,5 @@ Values are PCM sample units. On repeated opens, the log reported `i2s_channel_di
 - [ ] Repeat cold starts and automatic shutdown on battery and calibrate the ADC. Leave GPIO12/13 untouched pending verification.
 - [ ] Regression-test repeated I2S reopen cycles after the interaction firmware fix.
 - [ ] Add a displayless XiaoZhi board with the early latch hook and Wi-Fi provisioning.
-- [ ] Verify conversion to 16 kHz mono Opus, 60 ms frames, OTA bootstrap and WSS against the [Sovereign Gateway](../Docker-Gateway/).
+- [x] Verify conversion to 16 kHz mono Opus, 60 ms frames, OTA bootstrap and WSS against the [Sovereign Gateway](../Docker-Gateway/).
 - [ ] Compare both robots with identical [PETRA](https://github.com/rleusden/PETRA) scenarios. Record firmware, backend, character settings and memory state with each run.

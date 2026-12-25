@@ -1,72 +1,29 @@
-# DoBi interaction · 0.4.6 experimental firmware
+# DoBi interaction · v0.5.5
 
-This separate ESP-IDF project shares the [hardware test](../hardware-test/) codec and pin map. Keep both directories side by side. No gateway, cloud speech or automatic recording is used.
+Experimental firmware for the AI04 ESP32-C3 with 8 MiB flash. Keep the adjacent hardware-test directory for shared audio drivers and pin assignments. Back up the original firmware before flashing.
 
-| State | Both eyes |
-|---|---|
-| Setup or no station IP | Blue, 250 ms on and 250 ms off |
-| Station has an IP | Solid blue, even if the gateway is down |
-| Microphone capture | Red |
-| Local playback | Green, then restore current network status |
+## Configure and build
 
-Viewed from the front, the right eye uses pixels 0 and 1, the left 2 and 3. All four pixels refresh together. Audio takes priority over network indication.
+1. Edit `main/endpoint.h`. Replace both example hosts with your trusted gateway. Keep the exact bootstrap path, WSS port and path returned by the gateway. Use a valid TLS certificate. Restrict access to the bootstrap endpoint, which supplies a bearer token. Allow the device ID on the gateway.
+2. Optionally add your own 24 kHz mono PCM16 WAV files (up to 10 seconds each) to `audio/`: greeting.wav, wifi.wav, shutdown.wav and power_off.wav. Missing prompts use serial text only. Keep recordings out of Git.
+3. From DoBi-sovereign run `sh interaction/tests/run-host.sh` with Python 3 and a C++17 compiler. Run `sh build-xandria.sh` for Docker with ESP-IDF v6.1. Alternatively run `sh build-verified.sh` here in an activated ESP-IDF v6.1 environment.
 
-## Local Maarten recordings
+## Flash
 
-Put the following files in this project's audio directory before building. Use uncompressed mono PCM16 WAV, 24000 Hz, up to 10 seconds per file.
+From interaction/build with the serial monitor closed, choose one command. Replace COM14 as needed.
 
-| File | Text |
-|---|---|
-| audio/greeting.wav | Hallo, ik ben Handige Harry, jouw virtuele maatje. |
-| audio/wifi.wav | Configureer de WiFi |
-| audio/shutdown.wav | Ik ben moe. Ik ga even slapen. |
+- First installation or different partition layout: `esptool --chip esp32c3 -p COM14 -b 460800 write-flash 0x0 merged-binary.bin`. This replaces the bootloader, partition table and NVS contents.
+- Upgrade from v0.5.2–0.5.4 with the same bootloader and 5 MiB factory partition: `esptool --chip esp32c3 -p COM14 -b 460800 write-flash 0x10000 dobi_interaction.bin`. This preserves NVS.
 
-Run the build again after changing either recording. The packer embeds PCM in flash and playback uses 480-sample blocks. Missing files produce a serial message only. The recordings are ignored by Git. Keep built images private as they contain the voice.
+## Test a conversation
 
-## Build and test
+- Use `w` to configure Wi-Fi via USB or `a` for the temporary password-protected setup hotspot. Its local HTTP page is at 192.168.4.1. Credentials are stored in NVS after DHCP. Use `f` to forget them.
+- Wait for clock sync. Use `g` to test HTTPS bootstrap and WSS hello without recording. The gateway may open a provider session.
+- Tap power for the local greeting and first turn or type `v` to skip the greeting. Speak while the eyes are red. Tap to finish or wait up to 7.98 seconds. Audio is sent as 16 kHz mono Opus in 60 ms frames. Playback uses 24 kHz. Green eyes indicate playback.
+- After Reply complete, blue eyes indicate that the microphone is off. Tap or type `v` within 30 seconds. Expect WSS reuse and WSS turn=2 without another bootstrap. Each completed answer resets the timer. ESC ends the wait. Other menu commands end the session. A tap during playback cancels the session.
+- Wait 30 seconds after the final reply. Check for WSS idle timeout and one gateway disconnect. Wi-Fi remains available. Server limits, network errors or incomplete turns can close the connection earlier. Conversation memory depends on the backend.
+- Use `?` for controls. Hold power for five seconds and release at purple. Local shutdown also applies after 15 minutes idle or 60 minutes uptime. Blocking network calls may delay button handling.
 
-From the repository root, mount the parent directory so the shared files are available.
+## Diagnostics
 
-```sh
-cd DoBi-sovereign
-sudo docker run --rm -v "$PWD:/project" -w /project/interaction espressif/idf:v6.1 sh build-verified.sh
-```
-
-This changes the factory partition size. Use the complete interaction/build/merged-binary.bin at offset 0 on the experimental unit only, after the [backup and recovery checks](../hardware-test/README.md). Do not use the small hardware-test app partition for this build.
-
-1. Open the USB Serial/JTAG console. Check two synchronized blue flashes per second. Release the power key after startup or press briefly. Expect the Wi-Fi prompt once. The key must be observed down for at least 30 ms by the application. A press released before application startup is not detectable.
-2. Type w, then the SSID and Enter, then a WPA2 passphrase (8–63 bytes) and Enter. Use a private terminal without logging or local echo. ESC cancels setup. Credentials are in RAM only. Reconfigure after reboot. The device retries connection after disconnect.
-3. Check steady blue after DHCP. Press and release GPIO20 once. Expect the greeting, green while playing, then blue. The h command repeats the same selection.
-4. Type m to capture and discard three seconds of microphone samples locally. Check both eyes are red during capture.
-5. Turn off the access point. Check blue blinking resumes and the next press selects the offline message.
-
-Hold for five seconds until the eyes turn purple, then release. GPIO21 stays high until GPIO20 has been released continuously for 300 ms. A stuck key prevents physical shutdown. This delay precedes power loss and cannot block a subsequent cold boot. USB may keep the device powered in a halted state until reset. Short taps during audio are ignored. Type ? for help, + or - for volume (default 50). Offline help repeats every ten seconds outside setup. Wi-Fi setup uses USB only. No provisioning portal or gateway conversation is implemented here.
-
-Host regression test from this directory:
-
-```sh
-g++ -std=c++17 tests/behavior.cc -o /tmp/dobi-eyes && /tmp/dobi-eyes
-```
-
-## Local automatic shutdown
-
-After 15 minutes without a short press, h/m or Wi-Fi setup input, or at 60 minutes
-of uptime, stop interaction, stop Wi-Fi, play shutdown.wav locally, then release
-GPIO21. USB power may keep the device in the halted state. Holding the key for
-5 seconds still requests immediate manual shutdown. Limits use ESP timer uptime
-and reset on reboot. This is a per-session prototype, not a daily quota. A missing
-clip skips playback. This software timer depends on a running application and
-working drivers. Test both cutoffs on battery. Change idle_ms and max_ms in
-main/behavior.h for accelerated tests.
-
-## 0.4.6 battery shutdown experiment
-
-Build and flash the entire merged image including the new interaction bootloader.
-On power-on, brownout, power glitch or software reset with GPIO20 released,
-the second-stage loader drives GPIO21 low for up to approximately 500 ms
-before resuming if still powered. Holding the key skips the delay. USB reset
-codes bypass it. Brownout protection stays on. This can affect normal unattended
-startup and software restarts on battery. ROM activity precedes this hook.
-Validate on battery: hold through startup, release, wait for blue, hold until
-purple, release and observe for 10 seconds. Repeat and check cold start.
-If it restarts, scope GPIO21 and the 3.3 V rail before further tuning.
+Check max_write_ms and writes_ge_60ms for upload stalls. The receive queue holds 12 messages and waits up to 500 ms for space. Check TTS end, frames, peak and waits alongside gateway logs. The reply limit is 45 seconds. Wi-Fi power saving is suspended during the connection and restored afterwards. Speech is streamed to your gateway and its configured services. Keep credentials, logs and recordings private.

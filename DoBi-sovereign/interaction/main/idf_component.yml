@@ -2,3 +2,6 @@ dependencies:
   idf: ">=6.1,<6.2"
   espressif/led_strip: "~3.0.3"
   espressif/esp_codec_dev: "~1.6.2"
+  espressif/esp_websocket_client: "^1.5.0"
+  espressif/esp_audio_codec: "~2.5.0"
+  espressif/cjson: "^1.7.19"

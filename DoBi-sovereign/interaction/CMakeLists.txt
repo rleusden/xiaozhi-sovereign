@@ -1,4 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
+set(PROJECT_VER "0.5.5")
 set(IDF_TARGET esp32c3)
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 project(dobi_interaction)
