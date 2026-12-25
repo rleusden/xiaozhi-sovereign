@@ -1,6 +1,8 @@
 # DoBi Sovereign
 
 *The soul is in the software.*
+**Next prototype:** [Interaction firmware](interaction/) adds Wi-Fi status, synchronized eyes and local voice prompts. Hardware validation pending.
+
 
 Two identical-looking DoBi robots make it possible to compare the original JoyInside experience with an owner-controlled XiaoZhi implementation. Keep one robot on its original firmware as a reference. The second runs the [offline hardware test](hardware-test/). It has no Wi-Fi, cloud connection or conversational AI yet.
 
