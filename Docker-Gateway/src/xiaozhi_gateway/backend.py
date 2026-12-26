@@ -114,7 +114,7 @@ class ConversationBackend(Protocol):
     async def close(self) -> None: ...
 
 
-BACKENDS = ("openai", "mistral", "local")
+BACKENDS = ("openai", "mistral", "local", "tuya")
 
 
 def create_backend(config: "Config", identity: str) -> ConversationBackend:
@@ -131,4 +131,8 @@ def create_backend(config: "Config", identity: str) -> ConversationBackend:
         from .local_backend import LocalBackend
 
         return LocalBackend(config, identity)
+    if name == "tuya":
+        from .tuya_backend import TuyaBackend
+
+        return TuyaBackend(config, identity)
     raise BackendError(f"unknown backend {name!r}")
