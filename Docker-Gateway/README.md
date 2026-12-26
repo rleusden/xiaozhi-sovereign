@@ -161,12 +161,12 @@ The architecture behind this is described in [`../MyAI`](../MyAI/).
 | `OPENAI_VOICE` | `marin` | Realtime output voice |
 | `TIMEZONE` | `Europe/Amsterdam` | time zone for the device clock, including daylight saving time |
 | `TIMEZONE_OFFSET_MINUTES` | `0` | UTC offset used for the date given to the model (`MISTRAL_TELL_DATE`, `TELL_DATE`) |
-| `OLLAMA_BASE_URL` | `http://192.168.1.24:11434` | local backend: Ollama on the compute node |
+| `OLLAMA_BASE_URL` | `http://compute.example.invalid:11434` | local backend: Ollama on the compute node |
 | `OLLAMA_MODEL` | `qwen2.5:7b` | local backend: model name |
 | `OLLAMA_TIMEOUT_SECONDS` | `60` | local backend: Ollama request timeout |
-| `LOCAL_STT_BASE_URL` | `http://192.168.1.24:11500` | local backend: speech-to-text service |
+| `LOCAL_STT_BASE_URL` | `http://compute.example.invalid:11500` | local backend: speech-to-text service |
 | `LOCAL_STT_TIMEOUT_SECONDS` | `30` | local backend: speech-to-text timeout |
-| `LOCAL_TTS_BASE_URL` | `http://192.168.1.24:11501` | local backend: text-to-speech service |
+| `LOCAL_TTS_BASE_URL` | `http://compute.example.invalid:11501` | local backend: text-to-speech service |
 | `LOCAL_TTS_TIMEOUT_SECONDS` | `30` | local backend: text-to-speech timeout |
 | `COMPUTE_READY_TIMEOUT_SECONDS` | `90` | local backend: wait for the services after a wake |
 | `XIAOZHI_ALLOWED_DEVICE_ID` | empty | optional exact device MAC allowlist |
@@ -200,3 +200,7 @@ Keep it in `.env` only if it contains no sensitive information.
 ## License
 
 Apache-2.0.
+
+## Deployment-specific endpoints
+
+Before using the local backend, set OLLAMA_BASE_URL, LOCAL_STT_BASE_URL and LOCAL_TTS_BASE_URL in your private .env. The sample host uses the reserved .invalid suffix. For the optional Tuya audio adapter see [the worker guide](docs/tuya-worker.md).
