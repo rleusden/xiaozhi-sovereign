@@ -110,12 +110,12 @@ class Config:
     mistral_max_sentences: int = 3
     mistral_tell_date: bool = False
     tell_date: bool = False
-    ollama_base_url: str = "http://192.168.1.24:11434"
+    ollama_base_url: str = "http://compute.example.invalid:11434"
     ollama_model: str = "qwen2.5:7b"
     ollama_timeout_seconds: int = 60
-    local_stt_base_url: str = "http://192.168.1.24:11500"
+    local_stt_base_url: str = "http://compute.example.invalid:11500"
     local_stt_timeout_seconds: int = 30
-    local_tts_base_url: str = "http://192.168.1.24:11501"
+    local_tts_base_url: str = "http://compute.example.invalid:11501"
     local_tts_timeout_seconds: int = 30
     compute_wol_socket: str = "/run/xiaozhi-host/wol.sock"
     compute_ready_timeout_seconds: int = 90
@@ -188,20 +188,20 @@ class Config:
                 or os.getenv("MISTRAL_TELL_DATE", "").strip().lower()
             ) in {"1", "true", "yes", "on"},
             ollama_base_url=_text(
-                "OLLAMA_BASE_URL", "http://192.168.1.24:11434"
+                "OLLAMA_BASE_URL", "http://compute.example.invalid:11434"
             ).rstrip("/"),
             ollama_model=_text("OLLAMA_MODEL", "qwen2.5:7b"),
             ollama_timeout_seconds=_integer(
                 "OLLAMA_TIMEOUT_SECONDS", 60, 5, 300
             ),
             local_stt_base_url=_text(
-                "LOCAL_STT_BASE_URL", "http://192.168.1.24:11500"
+                "LOCAL_STT_BASE_URL", "http://compute.example.invalid:11500"
             ).rstrip("/"),
             local_stt_timeout_seconds=_integer(
                 "LOCAL_STT_TIMEOUT_SECONDS", 30, 5, 120
             ),
             local_tts_base_url=_text(
-                "LOCAL_TTS_BASE_URL", "http://192.168.1.24:11501"
+                "LOCAL_TTS_BASE_URL", "http://compute.example.invalid:11501"
             ).rstrip("/"),
             local_tts_timeout_seconds=_integer(
                 "LOCAL_TTS_TIMEOUT_SECONDS", 30, 5, 120

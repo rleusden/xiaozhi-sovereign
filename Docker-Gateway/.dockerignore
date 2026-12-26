@@ -1,8 +1,6 @@
-.git
-.venv
-__pycache__
-*.py[cod]
-.pytest_cache
-secrets
-tests
-
+# Limit the build context to inputs used by the gateway Dockerfile.
+**
+!requirements.lock
+!src/
+!src/xiaozhi_gateway/
+!src/xiaozhi_gateway/*.py

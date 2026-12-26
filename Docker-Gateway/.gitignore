@@ -4,3 +4,25 @@ __pycache__/
 secrets/
 .env
 
+# Deployment-only files
+.env.*
+*.env
+!example.env
+*.bak
+*.key
+*.crt
+*.pem
+*.p12
+*.pfx
+*.token
+*.license
+*.pcm
+*.wav
+compose.*.yaml
+compose.*.yml
+!compose.tuya.example.yaml
+config/
+run/
+state/
+tls/
+tuyadb/

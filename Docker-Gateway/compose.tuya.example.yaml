@@ -1,0 +1,11 @@
+services:
+  gateway:
+    environment:
+      AI_BACKEND: tuya
+      BACKEND: tuya
+      XIAOZHI_ALLOWED_DEVICE_ID: ${XIAOZHI_ALLOWED_DEVICE_ID:?Set a dedicated device ID}
+      TUYA_WORKER_HOST: ${TUYA_WORKER_HOST:?Set the worker host matching its certificate}
+      TUYA_WORKER_PORT: ${TUYA_WORKER_PORT:-9443}
+      TUYA_TLS_DIR: /run/tuya-tls
+    volumes:
+      - "${TUYA_CLIENT_CERT_DIR:?Set the private client certificate directory}:/run/tuya-tls:ro"
