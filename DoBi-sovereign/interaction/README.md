@@ -1,6 +1,50 @@
 # DoBi interaction · v0.5.5
 
+> **Reversibility by design**
+>
+> This research firmware must preserve the option to restore the original JoyInside firmware on the same device. Leave all eFuses unchanged, including unused bits. Before the first flash, save a complete 8 MiB backup for this device, verify its checksum and record a read-only eFuse baseline. Keep these records private.
+>
+> A backup alone does not demonstrate recovery. Verify that the restored firmware boots and test JoyInside authentication separately. Cloud access also depends on the device registration and service availability.
+
 Experimental firmware for the AI04 ESP32-C3 with 8 MiB flash. Keep the adjacent hardware-test directory for shared audio drivers and pin assignments. Back up the original firmware before flashing.
+
+## Design decisions and trade-offs
+
+### C1 — Preserve the factory eFuse state
+
+- **Decision** — Keep flash encryption, Secure Boot and eFuse-based anti-rollback disabled on this research device. Reject build or provisioning changes that burn eFuses.
+- **Rationale** — Programming even unused bits can change which images the chip will boot. Restoring flash cannot undo those changes.
+- **Consequences** — Treat Wi-Fi credentials in NVS as readable by anyone with physical access. Use an isolated lab network and protect the device and its backups.
+
+### C2 — Use one application slot and an early power latch
+
+- **Decision** — Use a single 5 MiB `factory` slot at `0x10000` and a custom bootloader hook that controls GPIO21.
+- **Rationale** — A single slot keeps serial deployment simple during development. The hook holds power early enough for the application to start on battery.
+- **Consequences** — Updates require physical access. There is no OTA slot or automatic rollback. Use the application-only upgrade below only with a compatible bootloader and partition layout.
+
+### C3 — Require a specific gateway protocol
+
+- **Decision** — Use version 1 of the gateway protocol over WSS. The device advertises 16 kHz capture and requires 24 kHz playback in the server's `hello`. Both directions use mono Opus with 60 ms frames.
+- **Rationale** — Fixed audio parameters keep the gateway and the device's encoder and decoder in sync without negotiating formats.
+- **Consequences** — The server must supply a 36-character `session_id` containing only hexadecimal digits and hyphens. Send each inbound text or binary message as one unfragmented WebSocket frame of at most 1,536 bytes. Check these constraints when changing gateways or proxies.
+
+### C4 — Prioritise encoding time on the ESP32-C3
+
+- **Decision** — Encode speech in Opus VoIP mode at 20 kbit/s with complexity 0.
+- **Rationale** — The single CPU core also handles TLS and WebSocket traffic. The lowest complexity setting leaves more time for those tasks.
+- **Consequences** — Speech quality may suffer. Compare recorded speech and upload stalls under the same network conditions before increasing complexity.
+
+### C5 — Limit runtime and keep shutdown final
+
+- **Decision** — Shut down after 15 minutes of inactivity or 60 minutes of total uptime. Activity resets only the idle timer.
+- **Rationale** — Bound battery use even if the device continues to register activity.
+- **Consequences** — The uptime limit also applies during a demonstration on USB. If USB keeps the CPU powered after the latch is released, the firmware stays in the shutdown loop. It does not resume listening.
+
+### C6 — Preserve GPIO21 during the bootloader handoff
+
+- **Decision** — In `hold_power()`, set the active level before calling `gpio_config()`, then assert it again afterwards.
+- **Rationale** — The bootloader already holds GPIO21 high. Preloading the output helps prevent a brief low pulse that could cut battery power during reconfiguration.
+- **Consequences** — Preserve this order when refactoring. Test cold starts on battery with USB disconnected, since USB power can mask a latch failure.
 
 ## Configure and build
 
