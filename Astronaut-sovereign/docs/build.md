@@ -59,10 +59,15 @@ Settings in `local.config` apply to all profiles. Never put a UUID or AuthKey th
 
 ## 3. Flash (device owner only)
 
+> [!WARNING]
+> **Do not flash without a verified full backup of your device's factory firmware.**
+> This experimental firmware does not offer the same features as the stock firmware.
 > **This replaces the original firmware, including the bootloader in flash.** Restoring the backup has not been
 > proven. Do not use "erase chip", and leave every eFuse, OTP, secure-boot and encryption option alone.
 
-1. Check the hash of your backup and keep both copies. They contain device secrets, so store them privately.
+1. Read the entire flash twice into separate files before writing anything. Verify that both files match
+   the full flash size and have identical SHA-256 hashes. Stop if either check fails. Keep both copies
+   offline and private because they may contain device credentials.
 2. Connect UART0 (3.3 V) and power: an adapter or a charge-only cable, not a USB data cable to a PC. Close other serial programs.
 3. Flash the profile you built last:
 

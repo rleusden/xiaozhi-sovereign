@@ -1,6 +1,14 @@
 # Astronaut-sovereign
 
-Experimental replacement firmware for the A53M desktop astronaut with a Tuya T5-E1-IPEX module.
+> [!WARNING]
+> **Astronaut-sovereign is not a drop-in replacement for the stock firmware.**
+> It does not provide the same functionality as the factory software.
+>
+> **Before flashing, make and verify a full backup of your own device's factory firmware.**
+> Flashing overwrites the original firmware and bootloader. This project provides no factory image.
+> Restoration has not been verified. [Backup and flashing instructions](docs/build.md#3-flash-device-owner-only)
+
+Experimental research firmware for the A53M desktop astronaut with a Tuya T5-E1-IPEX module.
 This project gives the owner control over the firmware, hardware diagnostics and local assets.
 The voice profiles still depend on Tuya for pairing and AI conversations. They do not use the XiaoZhi gateway.
 
@@ -10,8 +18,6 @@ LCD test images. Normal LCD rendering, button polarity, battery calibration and 
 conversation remain unverified for this public snapshot. The button is disabled by default until measured.
 
 Start with [hardware validation](docs/validation.md) and the offline `bringup` profile.
-Keep a verified backup of your own device offline. Flashing replaces the installed firmware and may
-change stored settings. This repository contains no factory image, credentials or raw device logs.
 
 Next goal: [the first Dutch conversation](docs/first-conversation.md).
 
