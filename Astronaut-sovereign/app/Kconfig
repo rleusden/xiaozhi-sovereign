@@ -1,0 +1,65 @@
+menu "A53M astronaut application"
+
+config APP_CONFIG
+    bool
+    default y
+    select ENABLE_AI_COMPONENTS if (!ASTRO_BRINGUP)
+
+config TUYA_PRODUCT_ID
+    string "Product ID (PID) from your own Tuya product"
+    default ""
+
+config ASTRO_FIRMWARE_KEY
+    string "Firmware key (only needed if the PID has more than one firmware)"
+    default ""
+
+config ASTRO_BRINGUP
+    bool "Hardware bring-up image: no Wi-Fi, cloud or AI, only the test commands"
+    default n
+
+config ASTRO_BATTERY_CUTOFF
+    bool "Switch off when the battery is empty"
+    default y
+    help
+      Turn this off only while the battery reading is being calibrated.
+
+config ASTRO_BATTERY_WARN_MV
+    int "Low battery warning (mV)"
+    default 3500
+
+config ASTRO_BATTERY_CUTOFF_MV
+    int "Low battery switch-off (mV)"
+    default 3300
+
+config ASTRO_IDLE_OFF_OFFLINE_MIN
+    int "On battery and offline: switch off after this many minutes (0 = never)"
+    range 0 1440
+    default 0 if ASTRO_BRINGUP
+    default 10
+
+config ASTRO_IDLE_OFF_ONLINE_MIN
+    int "On battery and unused: switch off after this many minutes (0 = never)"
+    range 0 1440
+    default 0 if ASTRO_BRINGUP
+    default 60
+
+config ASTRO_HW_TEST
+    bool "Hardware test commands on UART0 (hw)"
+    default n
+
+config ASTRO_PETRA
+    bool "PETRA test interface on UART0 (JSON Lines)"
+    depends on !ASTRO_BRINGUP
+    default n
+    help
+      Lets anyone with access to the serial port question the agent and read
+      its answers. Leave this off in demonstration and production images.
+
+config ASTRO_TRANSCRIPT_LOG
+    bool "Write conversation text to the serial log"
+    default n
+    help
+      For testing only. When off, the log level drops to warnings after
+      start-up, because the SDK also logs speech and answers.
+
+endmenu

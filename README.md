@@ -216,6 +216,7 @@ See the firmware documentation for implementation details.
 ## Repository structure
 
 ```text
+Astronaut-sovereign/       A53M replacement firmware, hardware diagnostics and PETRA serial testing
 ESP32-Freenove-Firmware/   Modified ESP32 firmware for the Freenove board
 Docker-Gateway/            Self-hosted provider-neutral gateway
 MyAI/                      Local AI reference architecture and lessons learned

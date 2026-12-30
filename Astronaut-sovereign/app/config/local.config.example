@@ -1,0 +1,3 @@
+# Copy to local.config (ignored by git) and fill in your own product ID.
+# The UUID and AuthKey do NOT belong here: write them over the serial port.
+CONFIG_TUYA_PRODUCT_ID="your_product_id"

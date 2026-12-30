@@ -1,0 +1,28 @@
+{
+  "id": "placeholder",
+  "name": "Placeholder",
+  "default_volume": 75,
+  "portrait": "portrait.png",
+  "sounds": {
+    "startup": "startup.mp3",
+    "shutdown": "shutdown.mp3",
+    "pairing": "pairing.mp3",
+    "online": "online.mp3",
+    "low_battery": "low_battery.mp3",
+    "auto_off": "auto_off.mp3"
+  },
+  "states": {
+    "boot":        { "text": "Even opstarten",        "ring": "#546E7A", "face": "default" },
+    "no_licence":  { "text": "Geen licentie",         "ring": "#E53935", "face": "default" },
+    "pairing":     { "text": "Koppel via de app",     "ring": "#8E24AA", "face": 1 },
+    "offline":     { "text": "Geen verbinding",       "ring": "#E53935", "face": "default" },
+    "idle":        { "text": "",                      "ring": "#1E88E5", "face": "default" },
+    "listen":      { "text": "Ik luister",            "ring": "#43A047", "face": 0 },
+    "upload":      { "text": "Momentje",              "ring": "#FDD835", "face": 1 },
+    "think":       { "text": "Even denken",           "ring": "#FDD835", "face": 2 },
+    "speak":       { "text": "",                      "ring": "#FB8C00", "face": 3 },
+    "low_battery": { "text": "Batterij bijna leeg",   "ring": "#E53935", "face": "default" },
+    "auto_off":    { "text": "Druk om aan te blijven", "ring": "#FDD835", "face": "default" },
+    "power_off":   { "text": "Tot de volgende keer",  "ring": "#000000", "face": "default" }
+  }
+}

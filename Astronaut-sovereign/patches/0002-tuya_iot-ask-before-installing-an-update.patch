@@ -1,0 +1,27 @@
+diff --git a/src/tuya_cloud_service/cloud/tuya_iot.c b/src/tuya_cloud_service/cloud/tuya_iot.c
+index 816451b..2ea3b1f 100644
+--- a/src/tuya_cloud_service/cloud/tuya_iot.c
++++ b/src/tuya_cloud_service/cloud/tuya_iot.c
+@@ -365,6 +365,9 @@ static void matop_upgrade_info_on(atop_base_response_t *response, void *user_dat
+ 
+ 
+ 
++    if (client->config.upgrade_approve && !client->config.upgrade_approve(response->result)) {
++        return;
++    }
+     TUYA_CALL_ERR_LOG(tuya_ota_start(response->result));
+ }
+ 
+diff --git a/src/tuya_cloud_service/cloud/tuya_iot.h b/src/tuya_cloud_service/cloud/tuya_iot.h
+index 4a95c61..c6b2580 100644
+--- a/src/tuya_cloud_service/cloud/tuya_iot.h
++++ b/src/tuya_cloud_service/cloud/tuya_iot.h
+@@ -188,6 +188,8 @@ typedef struct {
+     event_handle_cb_t event_handler;
+     network_check_cb_t network_check;
+     tuya_ota_event_cb_t ota_handler;
++    /* Optional: return false to refuse an offered update. NULL installs all. */
++    bool (*upgrade_approve)(const cJSON *upgrade);
+ } tuya_iot_config_t;
+ 
+ typedef struct {

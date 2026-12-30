@@ -1,0 +1,29 @@
+# SDK and build output
+/sdk/
+/out/
+/app/.build/
+/app/dist/
+/app/app_default.config
+/app/generated/
+__pycache__/
+
+# Private: never commit
+/app/config/local.config
+/app/private/
+/assets/characters/private*/
+*.bin
+*.elf
+*.log
+
+*.zip
+*.tar.gz
+*.dump
+*.img
+*.hex
+*.pcap*
+*.pem
+*.key
+.env*
+/backups/
+/dumps/
+/logs/
