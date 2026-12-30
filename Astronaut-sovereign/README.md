@@ -19,7 +19,7 @@ conversation remain unverified for this public snapshot. The button is disabled 
 
 Start with [hardware validation](docs/validation.md) and the offline `bringup` profile.
 
-Next goal: [the first Dutch conversation](docs/first-conversation.md).
+Then follow the [Tuya Developer Platform walkthrough](docs/tuya-platform.md) for product setup, licence pickup and [the first Dutch conversation](docs/first-conversation.md).
 
 ## Quick start (Ubuntu 22.04 or 24.04)
 
@@ -33,7 +33,7 @@ scripts/build.sh bringup   # hardware test image, needs no licence or product ID
 ```
 
 Then flash it yourself and work through the validation checklist. For the talking image, put your product
-ID in `app/config/local.config` and run `scripts/build.sh demo`. Details: [docs/build.md](docs/build.md).
+ID in `app/config/local.config` and run `scripts/build.sh minimal`. Details: [docs/build.md](docs/build.md).
 
 ## Images
 

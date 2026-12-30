@@ -84,24 +84,8 @@ are outside them. The firmware stores its own settings in `0x7ED000-0x7FCFFF` an
 
 ## 4. Register the product (device owner only)
 
-Menu names are from Tuya's documentation of December 2026 and may change.
-
-1. **Create a product** on the Tuya platform under AI Product > Development. Note the product ID (PID).
-2. **Function Definition**: add a volume data point with ID 3, value type, 0 to 100.
-3. **Product AI Capabilities**: add an agent. Paste the text based on `assets/agent/prompt-template.nl.md`, choose
-   Dutch and a voice, and publish the agent. Leave Preset Role Management off, so that users cannot change the role.
-   Follow the manufacturer's instructions for a fixed character in Standard Mode.
-4. **Hardware Development**: choose cloud access mode "TuyaOS AI" and a T5 module. Add custom firmware of the type
-   module firmware (direct connect). This gives a firmware key.
-5. Put the PID in `local.config`, build `minimal`, and flash it.
-6. **Write the licence** on UART0 at 115200 baud, one licence per device:
-
-   ```
-   auth <uuid> <authkey>
-   ```
-
-   Restart. `auth-read` shows whether a licence is stored and never prints the AuthKey.
-7. Pair with the Tuya Smart or Smart Life app while the screen shows the pairing state.
+Follow the [Tuya Developer Platform walkthrough](tuya-platform.md) to register your T5 firmware,
+collect a licence and pair the device.
 
 ### Which files does Tuya need?
 

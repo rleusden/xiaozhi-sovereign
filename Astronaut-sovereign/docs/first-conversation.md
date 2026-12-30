@@ -5,11 +5,13 @@ ending "Newline" or "Both NL & CR".
 
 ## Before you start
 
+New account? Follow the [Tuya Developer Platform walkthrough](tuya-platform.md) first.
+
 | # | Needed | Who |
 |---|---|---|
 | 1 | Product created on the Tuya platform, with product ID | You |
 | 2 | Agent for this product: Dutch, a voice, prompt from `assets/agent/prompt-template.nl.md`, published | You |
-| 3 | One of your two licences (UUID and AuthKey) | You |
+| 3 | One TuyaOpen AI licence for your product (UUID and AuthKey) | You |
 | 4 | 2.4 GHz network; name and password without `"` or `\` | You |
 | 5 | Adapter or charge-only cable; no USB data cable to a PC | You |
 
