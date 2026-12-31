@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-#include "a53m_battery_math.h"
+#include "taikongren_battery_math.h"
 
 #define PIN_MV_MIN        200
 #define PIN_MV_MAX        3300
@@ -27,14 +27,14 @@ static const struct {
     {3300, 0}, {3500, 8}, {3600, 18}, {3700, 38}, {3800, 55}, {3900, 68}, {4000, 80}, {4100, 92}, {4180, 100},
 };
 
-bool a53m_battery_convert(const int32_t *pin_mv, size_t count, bool usb_present, uint32_t trim_permille,
-                          uint32_t *battery_mv, A53M_BATT_RAW_T *raw)
+bool taikongren_battery_convert(const int32_t *pin_mv, size_t count, bool usb_present, uint32_t trim_permille,
+                          uint32_t *battery_mv, TAIKONGREN_BATT_RAW_T *raw)
 {
-    int32_t  sorted[A53M_BATT_SAMPLES];
+    int32_t  sorted[TAIKONGREN_BATT_SAMPLES];
     size_t   used = 0;
     uint32_t sum = 0, average, mv;
 
-    if (NULL == pin_mv || NULL == battery_mv || count > A53M_BATT_SAMPLES) {
+    if (NULL == pin_mv || NULL == battery_mv || count > TAIKONGREN_BATT_SAMPLES) {
         return false;
     }
 
@@ -51,7 +51,7 @@ bool a53m_battery_convert(const int32_t *pin_mv, size_t count, bool usb_present,
         sorted[j] = pin_mv[i];
         used++;
     }
-    if (used < A53M_BATT_MIN_VALID) {
+    if (used < TAIKONGREN_BATT_MIN_VALID) {
         return false;
     }
 
@@ -67,7 +67,7 @@ bool a53m_battery_convert(const int32_t *pin_mv, size_t count, bool usb_present,
         raw->mean_mv    = average;
         raw->battery_mv = mv;
     }
-    if (mv < A53M_BATT_MV_MIN || mv > A53M_BATT_MV_MAX) {
+    if (mv < TAIKONGREN_BATT_MV_MIN || mv > TAIKONGREN_BATT_MV_MAX) {
         return false;
     }
     if (usb_present) {
@@ -77,7 +77,7 @@ bool a53m_battery_convert(const int32_t *pin_mv, size_t count, bool usb_present,
     return true;
 }
 
-uint8_t a53m_battery_percent(uint32_t battery_mv)
+uint8_t taikongren_battery_percent(uint32_t battery_mv)
 {
     const size_t points = sizeof(sg_curve) / sizeof(sg_curve[0]);
 

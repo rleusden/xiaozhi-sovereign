@@ -5,7 +5,7 @@ checked without a device.
 
 ## Results so far
 
-First test on the original A53M with 0.4.0, 29 December 2026, by the owner. The LCD was **disconnected on purpose**; LCD, LED
+First test on the original Taikongren V1.2 board with 0.4.0, 29 December 2026, by the owner. The LCD was **disconnected on purpose**; LCD, LED
 face and ambient light have not been tested.
 
 | Part | Observation | Status |
@@ -28,7 +28,7 @@ face and ambient light have not been tested.
 - USB power for the first tests: an adapter or a **charge-only cable**, not a data cable to a PC.
 
 Log: `. sdk/export.sh && cd app && tos.py monitor -b 460800`. Commands: any terminal at 115200 baud with line ending CR LF.
-If the DEBUG pads give no log, add `CONFIG_A53M_LOG_ON_UART0=y` to `local.config`. The log then shares UART0 at a
+If the DEBUG pads give no log, add `CONFIG_TAIKONGREN_LOG_ON_UART0=y` to `local.config`. The log then shares UART0 at a
 different speed from the commands, so use it only to find a start-up fault.
 
 ## Stage 0: before writing

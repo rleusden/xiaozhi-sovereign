@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Correct the astronaut board identity to Taikongren V1.2. See [migration steps](docs/build.md#existing-checkouts) for local overrides and existing SDKs.
+
 ## 0.5.0 - 2026-12-29
 
 After the first test on the device. Compiled and tested on a PC; these changes have not run on the device.
@@ -55,7 +59,7 @@ Compiled and tested on a PC, not yet run on a device.
 
 First implementation. Compiled and tested on a PC, not yet run on a device.
 
-- A53M board support: power latch, keys, LCD, LED face, ambient light, audio, battery.
+- Taikongren V1.2 board support: power latch, keys, LCD, LED face, ambient light, audio, battery.
 - Application: hold-to-talk conversation, portrait screen, LED expressions, volume, battery warning and
   switch-off, start-up and shutdown sounds, pairing reset.
 - Replaceable character packs with a neutral placeholder.

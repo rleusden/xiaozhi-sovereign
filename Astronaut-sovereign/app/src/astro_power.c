@@ -172,7 +172,7 @@ void astro_power_off(const char *reason)
     tal_semaphore_post(sg_off_sem);
 }
 
-#if !defined(A53M_BUTTON_UNCONFIRMED) || (A53M_BUTTON_UNCONFIRMED == 0)
+#if !defined(TAIKONGREN_BUTTON_UNCONFIRMED) || (TAIKONGREN_BUTTON_UNCONFIRMED == 0)
 static TDL_BUTTON_HANDLE sg_button;
 static POWER_KEY_GUARD_T sg_guard;
 

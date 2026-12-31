@@ -12,12 +12,12 @@ app/                                          character pack (generated C data)
   astro_ui / _sound / _power / _auth / _net / _update
   astro_console, _petra, _diag             serial commands and test interfaces
         |  board_com_api.h
-boards/a53m/   pins, latch, LCD, LED face, audio, battery
+boards/taikongren/   pins, latch, LCD, LED face, audio, battery
 ```
 
 ## Rules
 
-1. Pin numbers exist only in `boards/a53m/a53m_pins.h`.
+1. Pin numbers exist only in `boards/taikongren/taikongren_pins.h`.
 2. Character text, colours and images exist only in the character pack.
 3. The application reaches the board only through `board_com_api.h` and SDK drivers. A board without an LED
    face returns `OPRT_NOT_SUPPORTED` and the application carries on.

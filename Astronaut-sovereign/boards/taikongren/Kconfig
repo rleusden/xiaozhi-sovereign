@@ -4,7 +4,7 @@ config CHIP_CHOICE
 
 config BOARD_CHOICE
     string
-    default "A53M_ASTRONAUT"
+    default "TAIKONGREN_V1_2"
 
 config BOARD_CONFIG
     bool
@@ -14,9 +14,9 @@ config BOARD_CONFIG
     select ENABLE_LVGL_DUAL_DISP_BUFF if (ENABLE_LIBLVGL)
     select ENABLE_LVGL_OS_FREERTOS if (LVGL_VERSION_9)
 
-menu "A53M astronaut: hardware feature switches"
+menu "Taikongren V1.2 astronaut: hardware feature switches"
 
-config A53M_ENABLE_AUX_RAILS
+config TAIKONGREN_ENABLE_AUX_RAILS
     bool "Drive P12 and P20 high (role unverified, stock firmware does this)"
     default y
     help
@@ -26,94 +26,94 @@ config A53M_ENABLE_AUX_RAILS
 
 choice
     prompt "Level of the button pin P9 while pressed"
-    default A53M_BUTTON_UNCONFIRMED
+    default TAIKONGREN_BUTTON_UNCONFIRMED
     help
       The stock firmware suggests low, the first test on the device suggests
       high. The wrong choice makes the device switch itself off, so the button
       is ignored until the level has been measured.
 
-config A53M_BUTTON_UNCONFIRMED
+config TAIKONGREN_BUTTON_UNCONFIRMED
     bool "Not measured yet: ignore the button"
 
-config A53M_BUTTON_ACTIVE_LOW
+config TAIKONGREN_BUTTON_ACTIVE_LOW
     bool "Low while pressed"
 
-config A53M_BUTTON_ACTIVE_HIGH
+config TAIKONGREN_BUTTON_ACTIVE_HIGH
     bool "High while pressed"
 endchoice
 
-config A53M_ENABLE_AUDIO
+config TAIKONGREN_ENABLE_AUDIO
     bool "Microphones and speaker"
     default y
     select ENABLE_AUDIO_CODECS
 
-config A53M_ENABLE_AEC
+config TAIKONGREN_ENABLE_AEC
     bool "Hardware echo cancellation (needs speaker loopback on MIC2)"
-    depends on A53M_ENABLE_AUDIO
+    depends on TAIKONGREN_ENABLE_AUDIO
     default y
     select ENABLE_AUDIO_AEC
     help
       Inferred from the stock firmware. If speech is heavily distorted or
       missing, turn this off: MIC2 may then be a real microphone.
 
-config A53M_AMP_PULSE_COUNT
+config TAIKONGREN_AMP_PULSE_COUNT
     int "Amplifier mode pulses on P40 (0 = none, stock firmware sends 3)"
-    depends on A53M_ENABLE_AUDIO
+    depends on TAIKONGREN_ENABLE_AUDIO
     range 0 8
     default 0
 
-config A53M_ENABLE_LCD
+config TAIKONGREN_ENABLE_LCD
     bool "Round 240x240 LCD (ST7789P3)"
     default y
     select ENABLE_DISPLAY
 
-if (A53M_ENABLE_LCD)
-    config A53M_LCD_SPI_MHZ
+if (TAIKONGREN_ENABLE_LCD)
+    config TAIKONGREN_LCD_SPI_MHZ
         int "LCD SPI clock in MHz (stock firmware: 48)"
         range 1 48
         default 48
 
-    config A53M_LCD_X_OFFSET
+    config TAIKONGREN_LCD_X_OFFSET
         int "LCD column offset"
         range 0 80
         default 0
 
-    config A53M_LCD_Y_OFFSET
+    config TAIKONGREN_LCD_Y_OFFSET
         int "LCD row offset (stock firmware: 34)"
         range 0 80
         default 34
 
-    config A53M_LCD_ROTATE_180
+    config TAIKONGREN_LCD_ROTATE_180
         bool "Rotate panel 180 degrees (stock firmware: yes)"
         default y
 endif
 
-config A53M_ENABLE_FACE
+config TAIKONGREN_ENABLE_FACE
     bool "LED face over UART2"
     default y
 
-config A53M_ENABLE_AMBIENT
+config TAIKONGREN_ENABLE_AMBIENT
     bool "Ambient lights (PWM on P24)"
     default y
     select ENABLE_LED
 
-config A53M_AMBIENT_PERCENT
+config TAIKONGREN_AMBIENT_PERCENT
     int "Ambient light brightness in percent"
-    depends on A53M_ENABLE_AMBIENT
+    depends on TAIKONGREN_ENABLE_AMBIENT
     range 1 100
     default 40
 
-config A53M_ENABLE_BATTERY
+config TAIKONGREN_ENABLE_BATTERY
     bool "Battery, USB and charge detection"
     default y
 
-config A53M_BATTERY_TRIM_PERMILLE
+config TAIKONGREN_BATTERY_TRIM_PERMILLE
     int "Battery calibration: multimeter mV * 1000 / reported mV"
-    depends on A53M_ENABLE_BATTERY
+    depends on TAIKONGREN_ENABLE_BATTERY
     range 800 1200
     default 1000
 
-config A53M_LOG_ON_UART0
+config TAIKONGREN_LOG_ON_UART0
     bool "Send the system log to UART0 instead of the DEBUG pads (UART1)"
     default n
     help
@@ -123,7 +123,7 @@ config A53M_LOG_ON_UART0
 # Read by the T5AI platform build script; must stay undefined for UART1.
 config BOARD_LOG_UART_PORT
     int
-    depends on A53M_LOG_ON_UART0
+    depends on TAIKONGREN_LOG_ON_UART0
     default 0
 
 endmenu

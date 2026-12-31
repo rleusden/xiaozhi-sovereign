@@ -8,21 +8,21 @@
  * gamma). They match what the stock device programs and Tuya's published
  * ST7789P3 example. See decision D-06 in docs/decisions.md.
  */
-#ifndef A53M_LCD_INIT_H
-#define A53M_LCD_INIT_H
+#ifndef TAIKONGREN_LCD_INIT_H
+#define TAIKONGREN_LCD_INIT_H
 
 #include "tdd_disp_st7789.h"
 
-#if defined(A53M_LCD_ROTATE_180) && (A53M_LCD_ROTATE_180 == 1)
-#define A53M_LCD_MADCTL 0xC0
+#if defined(TAIKONGREN_LCD_ROTATE_180) && (TAIKONGREN_LCD_ROTATE_180 == 1)
+#define TAIKONGREN_LCD_MADCTL 0xC0
 #else
-#define A53M_LCD_MADCTL 0x00
+#define TAIKONGREN_LCD_MADCTL 0x00
 #endif
 
 /* clang-format off */
-static const uint8_t cA53M_LCD_INIT_SEQ[] = {
+static const uint8_t cTAIKONGREN_LCD_INIT_SEQ[] = {
     1,  120, ST7789_SLPOUT,
-    2,  0,   ST7789_MADCTL,    A53M_LCD_MADCTL,
+    2,  0,   ST7789_MADCTL,    TAIKONGREN_LCD_MADCTL,
     2,  0,   ST7789_COLMOD,    0x05,                         /* RGB565 */
     6,  0,   ST7789_PORCTRL,   0x0C, 0x0C, 0x00, 0x33, 0x33,
     2,  0,   ST7789_GCTRL,     0x35,
@@ -42,4 +42,4 @@ static const uint8_t cA53M_LCD_INIT_SEQ[] = {
 };
 /* clang-format on */
 
-#endif /* A53M_LCD_INIT_H */
+#endif /* TAIKONGREN_LCD_INIT_H */

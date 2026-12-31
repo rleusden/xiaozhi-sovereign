@@ -8,8 +8,8 @@
  * SUM is the low byte of the sum of every byte from 55 to the last payload
  * byte. Derived from observing the interface; written from scratch.
  */
-#ifndef A53M_FACE_PROTO_H
-#define A53M_FACE_PROTO_H
+#ifndef TAIKONGREN_FACE_PROTO_H
+#define TAIKONGREN_FACE_PROTO_H
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -55,4 +55,4 @@ void face_parser_reset(face_parser_t *parser);
 /* Feed one received byte. Returns true when *frame holds a complete, valid frame. */
 bool face_parser_feed(face_parser_t *parser, uint8_t byte, face_frame_t *frame);
 
-#endif /* A53M_FACE_PROTO_H */
+#endif /* TAIKONGREN_FACE_PROTO_H */

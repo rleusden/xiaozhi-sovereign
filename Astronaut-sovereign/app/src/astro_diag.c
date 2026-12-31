@@ -13,7 +13,7 @@
 
 #include "board_com_api.h"
 
-#if defined(A53M_ENABLE_AMBIENT) && (A53M_ENABLE_AMBIENT == 1)
+#if defined(TAIKONGREN_ENABLE_AMBIENT) && (TAIKONGREN_ENABLE_AMBIENT == 1)
 #include "tdl_led_manage.h"
 #endif
 
@@ -259,7 +259,7 @@ static void __face(const char *arg)
 
 static void __ambient(const char *arg)
 {
-#if defined(A53M_ENABLE_AMBIENT) && (A53M_ENABLE_AMBIENT == 1)
+#if defined(TAIKONGREN_ENABLE_AMBIENT) && (TAIKONGREN_ENABLE_AMBIENT == 1)
     static BOOL_T    opened = FALSE;
     TDL_LED_HANDLE_T led    = tdl_led_find_dev(LED_NAME);
 

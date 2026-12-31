@@ -32,19 +32,19 @@ First functional tests were done on 29 December 2026, see [validation.md](valida
 
 | # | Question | Measurement | If different |
 |---|---|---|---|
-| H-1 | What do P12 and P20 do? | Voltage on the LCD, LED board and amplifier supplies with `A53M_ENABLE_AUX_RAILS` on and off | Name the pins; adjust `board_power_off()` |
+| H-1 | What do P12 and P20 do? | Voltage on the LCD, LED board and amplifier supplies with `TAIKONGREN_ENABLE_AUX_RAILS` on and off | Name the pins; adjust `board_power_off()` |
 | H-2 | Is the LCD bus right? | `hw lcd test` | Continuity P14/P15/P16 to the LCD connector, battery and USB disconnected |
-| H-3 | Offset and rotation | Is the white border complete, red top left? | `A53M_LCD_X_OFFSET`, `_Y_OFFSET`, `_ROTATE_180` |
-| H-4 | LED face pins and level | `hw face 0..5`; logic analyser on the connector | Pins in `a53m_pins.h` |
+| H-3 | Offset and rotation | Is the white border complete, red top left? | `TAIKONGREN_LCD_X_OFFSET`, `_Y_OFFSET`, `_ROTATE_180` |
+| H-4 | LED face pins and level | `hw face 0..5`; logic analyser on the connector | Pins in `taikongren_pins.h` |
 | H-5 | What are expressions 4 and 5? | `hw face 4`, `hw face 5` | Use them in `character.json` |
 | H-6 | Bit order of LED bitmaps | `hw face byte0`, then `hw face bit0` | Document here, then design bitmaps |
-| H-7 | Does the amplifier need the three start pulses? | Volume and noise of `hw tone`; amplifier marking | `A53M_AMP_PULSE_COUNT=3` |
-| H-8 | Is MIC2 a speaker loopback? | Speech clear in `minimal`? | `A53M_ENABLE_AEC=n` |
-| H-13 | Level of P9 released and pressed | Multimeter against battery minus | Set `A53M_BUTTON_ACTIVE_...` |
+| H-7 | Does the amplifier need the three start pulses? | Volume and noise of `hw tone`; amplifier marking | `TAIKONGREN_AMP_PULSE_COUNT=3` |
+| H-8 | Is MIC2 a speaker loopback? | Speech clear in `minimal`? | `TAIKONGREN_ENABLE_AEC=n` |
+| H-13 | Level of P9 released and pressed | Multimeter against battery minus | Set `TAIKONGREN_BUTTON_ACTIVE_...` |
 | H-12 | Does P22 show external power? | `hw batt` with nothing, with an adapter, with a charge-only cable, with a data cable | Correct the pin; until then inactivity switch-off may act wrongly |
 | H-11 | Is the antenna connected? | Look at the IPEX lead; `hw wifi <network>` at 1 m from the access point, then in the shell | Reseat or replace the lead |
 | H-10 | Is P13 connected? The device has one button, the stock firmware reads two | Press the button during `hw keys` and see whether `second` changes | Nothing to change; this firmware uses only P9 |
-| H-9 | Battery divider | Multimeter on the battery against `hw batt`, USB unplugged | `A53M_BATTERY_TRIM_PERMILLE` = measured x 1000 / reported |
+| H-9 | Battery divider | Multimeter on the battery against `hw batt`, USB unplugged | `TAIKONGREN_BATTERY_TRIM_PERMILLE` = measured x 1000 / reported |
 
 ## Button
 
@@ -54,8 +54,8 @@ circuits where the button also switches the supply on. It has to be measured: ba
 Then add one line to `local.config`:
 
 ```
-CONFIG_A53M_BUTTON_ACTIVE_HIGH=y        # P9 rises when pressed
-CONFIG_A53M_BUTTON_ACTIVE_LOW=y         # P9 falls when pressed
+CONFIG_TAIKONGREN_BUTTON_ACTIVE_HIGH=y        # P9 rises when pressed
+CONFIG_TAIKONGREN_BUTTON_ACTIVE_LOW=y         # P9 falls when pressed
 ```
 
 Until then the button is ignored in every image. With the wrong choice the released button counts as held down, and the device
@@ -85,7 +85,7 @@ The first test gives about 1011 mV at the pin (middle of 948 to 1074):
 So the extra 1.135 probably does not apply here. That is a **hypothesis**. The limit stays at 4300 mV, the highest plausible cell
 voltage; the increase to 4600 mV in 0.3.0 was a mistake and has been undone. After measuring:
 
-`CONFIG_A53M_BATTERY_TRIM_PERMILLE` = factor x 1000 / 4.631. For 4.08 that is 881.
+`CONFIG_TAIKONGREN_BATTERY_TRIM_PERMILLE` = factor x 1000 / 4.631. For 4.08 that is 881.
 
 The charging current raises the voltage, so measure with USB unplugged.
 

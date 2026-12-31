@@ -6,12 +6,12 @@
  */
 #include "tal_api.h"
 
-#include "a53m_face_proto.h"
-#include "a53m_internal.h"
-#include "a53m_pins.h"
+#include "taikongren_face_proto.h"
+#include "taikongren_internal.h"
+#include "taikongren_pins.h"
 #include "board_com_api.h"
 
-#if defined(A53M_ENABLE_FACE) && (A53M_ENABLE_FACE == 1)
+#if defined(TAIKONGREN_ENABLE_FACE) && (TAIKONGREN_ENABLE_FACE == 1)
 
 #define FACE_QUEUE_LEN 8
 #define FACE_POLL_MS   100
@@ -32,7 +32,7 @@ static void __send(uint8_t cmd, const uint8_t *payload, uint8_t len)
     size_t  size = face_frame_build(cmd, payload, len, frame, sizeof(frame));
 
     if (size > 0) {
-        tal_uart_write(A53M_FACE_UART, frame, (uint32_t)size);
+        tal_uart_write(TAIKONGREN_FACE_UART, frame, (uint32_t)size);
         PR_DEBUG("face tx cmd:%02x data:%02x", cmd, len ? payload[0] : 0);
     }
 }
@@ -48,7 +48,7 @@ static void __poll_rx(face_parser_t *parser)
     face_frame_t frame;
 
     /* What the LED board reports is unknown, so frames are only logged. */
-    while (tal_uart_get_rx_data_size(A53M_FACE_UART) > 0 && tal_uart_read(A53M_FACE_UART, &byte, 1) == 1) {
+    while (tal_uart_get_rx_data_size(TAIKONGREN_FACE_UART) > 0 && tal_uart_read(TAIKONGREN_FACE_UART, &byte, 1) == 1) {
         if (face_parser_feed(parser, byte, &frame)) {
             PR_NOTICE("face rx cmd:%02x len:%d data:%02x", frame.cmd, frame.len, frame.len ? frame.payload[0] : 0);
         }
@@ -117,7 +117,7 @@ OPERATE_RET board_face_bitmap(const uint8_t bitmap[BOARD_FACE_BITMAP_LEN])
     return __request(FACE_CMD_BITMAP, bitmap, FACE_BITMAP_LEN);
 }
 
-void a53m_face_sleep(void)
+void taikongren_face_sleep(void)
 {
     uint8_t value = FACE_CTRL_SLEEP;
 
@@ -126,21 +126,21 @@ void a53m_face_sleep(void)
     }
 }
 
-OPERATE_RET a53m_face_init(void)
+OPERATE_RET taikongren_face_init(void)
 {
     OPERATE_RET    rt  = OPRT_OK;
     TAL_UART_CFG_T cfg = {0};
 
-    cfg.base_cfg.baudrate = A53M_FACE_BAUD;
+    cfg.base_cfg.baudrate = TAIKONGREN_FACE_BAUD;
     cfg.base_cfg.databits = TUYA_UART_DATA_LEN_8BIT;
     cfg.base_cfg.stopbits = TUYA_UART_STOP_LEN_1BIT;
     cfg.base_cfg.parity   = TUYA_UART_PARITY_TYPE_NONE;
     cfg.rx_buffer_size    = 256;
 
-    TUYA_CALL_ERR_RETURN(tal_uart_init(A53M_FACE_UART, &cfg));
+    TUYA_CALL_ERR_RETURN(tal_uart_init(TAIKONGREN_FACE_UART, &cfg));
     TUYA_CALL_ERR_RETURN(tal_queue_create_init(&sg_queue, sizeof(FACE_REQ_T), FACE_QUEUE_LEN));
 
-    THREAD_CFG_T thread = {.thrdname = "a53m_face", .stackDepth = 2048, .priority = THREAD_PRIO_3};
+    THREAD_CFG_T thread = {.thrdname = "taikongren_face", .stackDepth = 2048, .priority = THREAD_PRIO_3};
     return tal_thread_create_and_start(&sg_task, NULL, NULL, __face_task, NULL, &thread);
 }
 
@@ -163,11 +163,11 @@ OPERATE_RET board_face_bitmap(const uint8_t bitmap[BOARD_FACE_BITMAP_LEN])
     return OPRT_NOT_SUPPORTED;
 }
 
-void a53m_face_sleep(void)
+void taikongren_face_sleep(void)
 {
 }
 
-OPERATE_RET a53m_face_init(void)
+OPERATE_RET taikongren_face_init(void)
 {
     return OPRT_OK;
 }

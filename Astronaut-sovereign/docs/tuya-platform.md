@@ -1,6 +1,6 @@
 # Tuya Developer Platform to first spoken reply
 
-Use this guide to connect one A53M astronaut to your own Tuya agent through Smart Life.
+Use this guide to connect one Taikongren V1.2 astronaut to your own Tuya agent through Smart Life.
 The device uses Wi-Fi and Tuya Cloud for conversation. A computer is useful for commissioning.
 The XiaoZhi gateway is outside this setup.
 

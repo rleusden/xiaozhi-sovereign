@@ -18,7 +18,11 @@ if [ -z "$profile" ] || [ ! -f "app/config/$profile.config" ]; then
     sed -n '3,9s/^# \{0,1\}//p' "$0"
     exit 1
 fi
-if ! grep -qs A53M_ASTRONAUT "$sdk/boards/T5AI/Kconfig"; then
+if [ -f app/config/local.config ] && grep -Eq 'CONFIG_(BOARD_CHOICE_)?A53M_' app/config/local.config; then
+    echo "Legacy board settings in app/config/local.config. See docs/build.md before building." >&2
+    exit 1
+fi
+if ! grep -qs '^config BOARD_CHOICE_TAIKONGREN_V1_2$' "$sdk/boards/T5AI/Kconfig"; then
     echo "SDK not ready in $sdk. Run scripts/setup_sdk.sh first." >&2
     exit 1
 fi
@@ -30,8 +34,8 @@ fi
 python3 scripts/gen_character.py "$character" app/generated/character_data.c
 
 # Refresh the board folder inside the SDK.
-rm -rf "$sdk/boards/T5AI/A53M_ASTRONAUT"
-cp -r boards/a53m "$sdk/boards/T5AI/A53M_ASTRONAUT"
+rm -rf "$sdk/boards/T5AI/TAIKONGREN_V1_2"
+cp -r boards/taikongren "$sdk/boards/T5AI/TAIKONGREN_V1_2"
 
 cp "app/config/$profile.config" app/app_default.config
 if [ -f app/config/local.config ]; then

@@ -1,5 +1,21 @@
 # Build, flash and register
 
+## Existing checkouts
+
+The astronaut uses PCB `taikongren_20260331_V1.2` and TuyaOpen target `TAIKONGREN_V1_2`.
+The previous target name `A53M_ASTRONAUT` was a misidentification. This firmware does
+not establish compatibility with the separate A53M product.
+
+1. Back up your private `app/config/local.config` outside the repository. Rename
+   `CONFIG_A53M_*` entries to `CONFIG_TAIKONGREN_*`, including disabled settings.
+   Remove any local board selection override. Each profile selects the board.
+2. Run `scripts/setup_sdk.sh` again. It migrates the original SDK registration on the
+   pinned revision and leaves the old board directory unused. If you have local edits to
+   the old registration, point `TUYAOPEN_DIR` at a fresh absolute path for both scripts.
+3. Rebuild the profiles you use. Update scripts matching image names to use the
+   `taikongren_astronaut` project prefix. Keep old images separate from new builds.
+   Verify the configured firmware key before any OTA rollout.
+
 ## 1. Build on Ubuntu
 
 Install the packages from the README. Python 3 and an internet connection are needed; the SDK downloads its own
@@ -48,11 +64,11 @@ Profiles are in `app/config/`. To add your product ID:
 cp app/config/local.config.example app/config/local.config   # ignored by git
 ```
 
-Any switch from `boards/a53m/Kconfig` or `app/Kconfig` can go into `local.config`, for example:
+Any switch from `boards/taikongren/Kconfig` or `app/Kconfig` can go into `local.config`, for example:
 
 ```
-CONFIG_A53M_AMP_PULSE_COUNT=3
-# CONFIG_A53M_ENABLE_AEC is not set
+CONFIG_TAIKONGREN_AMP_PULSE_COUNT=3
+# CONFIG_TAIKONGREN_ENABLE_AEC is not set
 ```
 
 Settings in `local.config` apply to all profiles. Never put a UUID or AuthKey there.

@@ -2,8 +2,8 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "a53m_battery_math.h"
-#include "a53m_face_proto.h"
+#include "taikongren_battery_math.h"
+#include "taikongren_face_proto.h"
 #include "astro_logic.h"
 
 static int checks, failures;
@@ -72,11 +72,11 @@ static void test_face(void)
 
 static bool convert(int32_t pin, bool usb, uint32_t trim, uint32_t *mv)
 {
-    int32_t s[A53M_BATT_SAMPLES];
-    for (int i = 0; i < A53M_BATT_SAMPLES; i++) {
+    int32_t s[TAIKONGREN_BATT_SAMPLES];
+    for (int i = 0; i < TAIKONGREN_BATT_SAMPLES; i++) {
         s[i] = pin;
     }
-    return a53m_battery_convert(s, A53M_BATT_SAMPLES, usb, trim, mv, NULL);
+    return taikongren_battery_convert(s, TAIKONGREN_BATT_SAMPLES, usb, trim, mv, NULL);
 }
 
 static void test_battery(void)
@@ -96,22 +96,22 @@ static void test_battery(void)
     CHECK(!convert(955, false, 1000, &mv)); /* 4422 mV: the scale must be wrong */
     /* first test on the device: refused, but visible for calibration */
     int32_t         first[16];
-    A53M_BATT_RAW_T raw = {0};
+    TAIKONGREN_BATT_RAW_T raw = {0};
     for (int i = 0; i < 16; i++) {
         first[i] = i % 2 ? 948 : 1074;
     }
-    CHECK(!a53m_battery_convert(first, 16, true, 1000, &mv, &raw) && raw.mean_mv == 1011 && raw.battery_mv == 4681);
-    CHECK(a53m_battery_convert(first, 16, false, 881, &mv, &raw) && mv == 4123); /* factor 4.08 */
+    CHECK(!taikongren_battery_convert(first, 16, true, 1000, &mv, &raw) && raw.mean_mv == 1011 && raw.battery_mv == 4681);
+    CHECK(taikongren_battery_convert(first, 16, false, 881, &mv, &raw) && mv == 4123); /* factor 4.08 */
 
     int32_t noisy[16] = {800, 800, 0, 3300, 800, 800, 800, 800, 800, 800, 800, 800, 800, 800, 2000, 800};
-    CHECK(a53m_battery_convert(noisy, 16, false, 1000, &mv, NULL) && mv == 3704);
+    CHECK(taikongren_battery_convert(noisy, 16, false, 1000, &mv, NULL) && mv == 3704);
     int32_t few[16] = {800, 800, 800, 800, 800, 800, 800};
-    CHECK(!a53m_battery_convert(few, 16, false, 1000, &mv, NULL));
+    CHECK(!taikongren_battery_convert(few, 16, false, 1000, &mv, NULL));
 
-    CHECK(a53m_battery_percent(3000) == 0 && a53m_battery_percent(3300) == 0);
-    CHECK(a53m_battery_percent(3700) == 38 && a53m_battery_percent(4300) == 100);
+    CHECK(taikongren_battery_percent(3000) == 0 && taikongren_battery_percent(3300) == 0);
+    CHECK(taikongren_battery_percent(3700) == 38 && taikongren_battery_percent(4300) == 100);
     for (uint32_t v = 3200; v < 4300; v++) {
-        if (a53m_battery_percent(v) > a53m_battery_percent(v + 1)) {
+        if (taikongren_battery_percent(v) > taikongren_battery_percent(v + 1)) {
             CHECK(!"percentage must not fall when the voltage rises");
             break;
         }

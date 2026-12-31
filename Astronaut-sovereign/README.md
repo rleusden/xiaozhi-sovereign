@@ -8,7 +8,7 @@
 > Flashing overwrites the original firmware and bootloader. This project provides no factory image.
 > Restoration has not been verified. [Backup and flashing instructions](docs/build.md#3-flash-device-owner-only)
 
-Experimental research firmware for the A53M desktop astronaut with a Tuya T5-E1-IPEX module.
+Experimental research firmware for the desktop astronaut (PCB `taikongren_20260331_V1.2`) with a Tuya T5-E1-IPEX module.
 This project gives the owner control over the firmware, hardware diagnostics and local assets.
 The voice profiles still depend on Tuya for pairing and AI conversations. They do not use the XiaoZhi gateway.
 
@@ -27,7 +27,7 @@ Then follow the [Tuya Developer Platform walkthrough](docs/tuya-platform.md) for
 cd Astronaut-sovereign  # from the repository root
 sudo apt-get install lcov cmake-curses-gui build-essential ninja-build wget git python3 python3-pip \
     python3-venv python3-pil python3-serial libc6-i386 libsystemd-dev
-scripts/setup_sdk.sh       # fetches TuyaOpen v1.10.0 and adds the A53M board
+scripts/setup_sdk.sh       # fetches TuyaOpen v1.10.0 and adds the Taikongren V1.2 board
 scripts/test.sh            # tests without a device
 scripts/build.sh bringup   # hardware test image, needs no licence or product ID
 ```
@@ -60,7 +60,7 @@ Listening ends after 30 seconds without speech. Volume is set in the app, or by 
 
 | Path | Content |
 |---|---|
-| `boards/a53m/` | Pins, drivers and power control. Knows nothing about the character |
+| `boards/taikongren/` | Pins, drivers and power control. Knows nothing about the character |
 | `app/` | Application. Knows no pin numbers and holds no character text |
 | `assets/characters/` | Character packs: portrait, sounds, texts, colours, expressions |
 | `assets/agent/` | Prompt template for the Tuya AI agent |
