@@ -1,0 +1,42 @@
+name: Feature request
+description: Propose a change with a concrete acceptance test.
+title: '[Feature] '
+body:
+- type: markdown
+  attributes:
+    value: This form is public. Read the [security policy](https://github.com/rleusden/xiaozhi-sovereign/security/policy) before reporting sensitive behavior. Use fictional examples. Omit secrets, identifiers, private links, raw logs, recordings and packet captures.
+- type: textarea
+  id: problem
+  attributes:
+    label: Use case
+    description: Who encounters this problem and what is currently difficult?
+  validations:
+    required: true
+- type: textarea
+  id: proposal
+  attributes:
+    label: Proposed behavior
+    description: Describe the smallest useful change and affected components.
+  validations:
+    required: true
+- type: textarea
+  id: alternatives
+  attributes:
+    label: Alternatives
+    description: Which existing options or workarounds did you consider?
+  validations:
+    required: false
+- type: textarea
+  id: impact
+  attributes:
+    label: Data and compatibility
+    description: Describe effects on devices, network traffic, credentials, offline use and recovery.
+  validations:
+    required: false
+- type: textarea
+  id: acceptance
+  attributes:
+    label: Acceptance criteria
+    description: Give an observable success case and a failure case.
+  validations:
+    required: true

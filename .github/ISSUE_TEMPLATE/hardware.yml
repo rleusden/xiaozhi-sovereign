@@ -1,0 +1,42 @@
+name: Hardware support
+description: Request support for a device, board or revision.
+title: '[Hardware] '
+body:
+- type: markdown
+  attributes:
+    value: This form is public. Read the [security policy](https://github.com/rleusden/xiaozhi-sovereign/security/policy) before reporting sensitive behavior. Use fictional examples. Omit secrets, identifiers, private links, raw logs, recordings and packet captures.
+- type: textarea
+  id: device
+  attributes:
+    label: Hardware and revision
+    description: Manufacturer, model, revision and firmware version. Use unknown where necessary. Omit serial numbers.
+  validations:
+    required: true
+- type: textarea
+  id: path
+  attributes:
+    label: Test setup
+    description: SoC, memory, display, audio codec and SDK if known.
+  validations:
+    required: true
+- type: textarea
+  id: observed
+  attributes:
+    label: Current behavior
+    description: What works already? What failed or remains untested?
+  validations:
+    required: true
+- type: textarea
+  id: goal
+  attributes:
+    label: Acceptance test
+    description: Describe one repeatable test that would demonstrate support.
+  validations:
+    required: true
+- type: textarea
+  id: docs
+  attributes:
+    label: Public documentation
+    description: Link public specifications or describe an authorized test setup.
+  validations:
+    required: false
