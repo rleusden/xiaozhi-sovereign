@@ -53,6 +53,7 @@ typedef struct {
 } BOARD_BATTERY_T;
 
 OPERATE_RET board_battery_read(BOARD_BATTERY_T *status);
+uint8_t     board_battery_percent(uint32_t mv);
 
 /* ---- LED face ---- */
 
@@ -62,6 +63,34 @@ OPERATE_RET board_battery_read(BOARD_BATTERY_T *status);
 OPERATE_RET board_face_default(void);
 OPERATE_RET board_face_expression(uint8_t index);
 OPERATE_RET board_face_bitmap(const uint8_t bitmap[BOARD_FACE_BITMAP_LEN]);
+
+/* ---- bring-up tests, only with TAIKONGREN_HW_DIAG ---- */
+
+OPERATE_RET board_face_control(uint8_t value);
+OPERATE_RET board_face_start(void); /* repeat the start-up sequence, takes 1.8 s */
+OPERATE_RET board_face_test(void);  /* start, control 01, then rows and columns; takes 9 s */
+
+#define BOARD_FACE_WIRE_STEPS   4
+#define BOARD_FACE_WIRE_STEP_MS 5000
+/* Data pin low, high, low, high, one step each, for a multimeter. Then UART again. */
+OPERATE_RET board_face_wire(void);
+
+/* Bytes received from the LED board since start; copies the last ones. */
+uint32_t board_face_received(uint8_t *last, uint8_t size);
+
+OPERATE_RET board_p20_set(BOOL_T high);
+
+/* Drive the five LCD signal pins as plain outputs. Restart before using the LCD. */
+OPERATE_RET board_lcd_wires(BOOL_T high);
+
+/* LCD without SPI hardware or display driver. Restart before normal LCD use. */
+OPERATE_RET board_lcd_slow_start(void);
+OPERATE_RET board_lcd_slow_fill(uint16_t rgb565); /* takes several seconds */
+/* The same with SPI hardware and DMA: 13 or 48 MHz, commands by hand or by
+ * hardware, data per line or as one 240 x 240 block. Closes the SPI port. */
+OPERATE_RET board_lcd_stage(uint32_t mhz, BOOL_T hw_commands, BOOL_T one_block, uint16_t rgb565);
+/* Send a read command, return the next 32 bits seen on the data line. */
+uint32_t board_lcd_read_raw(uint8_t cmd, BOOL_T pull_up);
 
 #ifdef __cplusplus
 }

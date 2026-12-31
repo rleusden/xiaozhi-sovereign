@@ -1,7 +1,7 @@
 # Analysis of the stock firmware logs
 
 Three captures of firmware V2.0.6, 28 December 2026, compared with the flash analysis and with TuyaOpen v1.10.0.
-"L" numbers are lines in a private, sanitised capture kept outside this repository.
+"L" numbers are lines in the sanitised log file.
 
 - **Confirmed**: visible in the log or in source code.
 - **Hypothesis**: fits the evidence, not proven.
@@ -76,7 +76,7 @@ TuyaOpen's network code was read, not assumed:
 | No event until the first cloud connection | A cold start without Wi-Fi would show "starting". **Fixed in 0.3.0** |
 | Credentials are stored as unescaped JSON | A network name or password with `"` or `\` is lost at the next start. **Not fixed**; test N-9 |
 | "Not authorised" from the cloud removes the pairing | By design; cannot be told apart from a cloud fault |
-| Published updates are installed automatically | Do not publish an OTA rule before AST-014 is tested |
+| Published updates are installed automatically | Do not publish an OTA rule before GER-014 is tested |
 
 ## 3. Pin mapping
 

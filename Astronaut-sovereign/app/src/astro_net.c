@@ -80,6 +80,8 @@ static void __net_task(void *arg)
             input.dns_ok = __dns_works(now);
         }
 
+        astro_dp_poll(input.cloud);
+
         NET_STAGE_E stage = net_stage(&input);
         if (stage != sg_stage) {
             int8_t rssi = 0;
@@ -121,9 +123,48 @@ void astro_net_unpair(void)
     sg_unpair = true;
 }
 
+#if defined(ASTRO_HW_TEST) && (ASTRO_HW_TEST == 1)
+#define KEY_PAIR_BLE_ONLY "astro_ble_only"
+
+static void __cmd_pair(int argc, char *argv[])
+{
+    bool only = 2 == argc && 0 == strcmp(argv[1], "ble");
+
+    if (!only && !(2 == argc && 0 == strcmp(argv[1], "both"))) {
+        astro_console_printf("pair mode: %s. Use: pair ble|both", astro_net_ble_only() ? "ble" : "both");
+        return;
+    }
+    const uint8_t value = only;
+    OPERATE_RET   rt    = tal_kv_set(KEY_PAIR_BLE_ONLY, &value, 1);
+    astro_console_printf(OPRT_OK == rt ? "pair mode stored. Restart the device" : "pair mode not stored (%d)", rt);
+}
+
+/* Test only: without the device's own Wi-Fi network the radio serves
+ * Bluetooth alone while pairing. */
+BOOL_T astro_net_ble_only(void)
+{
+    uint8_t *value = NULL;
+    size_t   size  = 0;
+    BOOL_T   only  = FALSE;
+
+    if (OPRT_OK == tal_kv_get(KEY_PAIR_BLE_ONLY, &value, &size) && value) {
+        only = size >= 1 && 1 == value[0];
+        tal_kv_free(value);
+    }
+    return only;
+}
+
+void astro_net_commands(void)
+{
+    static const ASTRO_COMMAND_T commands[] = {{"pair", "pair ble|both  pairing over Bluetooth only, or also by Wi-Fi", __cmd_pair}};
+
+    astro_console_register(commands, 1);
+}
+#endif
+
 OPERATE_RET astro_net_init(void)
 {
-    THREAD_CFG_T thread = {.thrdname = "astro_net", .stackDepth = 4096, .priority = THREAD_PRIO_5};
+    THREAD_CFG_T thread = {.thrdname = "astro_net", .stackDepth = 6144, .priority = THREAD_PRIO_5};
 
     return tal_thread_create_and_start(&sg_task, NULL, NULL, __net_task, NULL, &thread);
 }

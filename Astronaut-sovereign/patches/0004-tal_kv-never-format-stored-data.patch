@@ -1,0 +1,196 @@
+diff --git a/src/tal_kv/include/tal_kv.h b/src/tal_kv/include/tal_kv.h
+index fed0ee9..87974a9 100644
+--- a/src/tal_kv/include/tal_kv.h
++++ b/src/tal_kv/include/tal_kv.h
+@@ -62,6 +62,25 @@ typedef struct {
+     char key[TAL_LV_KEY_LEN + 1];
+ } tal_kv_cfg_t;
+ 
++typedef enum {
++    TAL_KV_CLOSED = 0, // not started
++    TAL_KV_OK,         // opened, contents kept
++    TAL_KV_NEW,        // was blank, or was erased on request
++    TAL_KV_DAMAGED     // holds data but cannot be opened; nothing was erased
++} TAL_KV_STATE_E;
++
++/**
++ * @brief State of the storage after tal_kv_init.
++ * @param[out] mount_error last error, also when a later try succeeded; 0: none
++ * @param[out] mount_tries number of tries
++ */
++TAL_KV_STATE_E tal_kv_state(int *mount_error, int *mount_tries);
++
++/**
++ * @brief Erase storage that cannot be opened. Refused in every other state.
++ */
++int tal_kv_erase_damaged(void);
++
+ /**
+  * @brief Initializes the TAL Key-Value (KV) module.
+  *
+diff --git a/src/tal_kv/src/tal_kv.c b/src/tal_kv/src/tal_kv.c
+index ae71764..1742969 100644
+--- a/src/tal_kv/src/tal_kv.c
++++ b/src/tal_kv/src/tal_kv.c
+@@ -20,10 +20,15 @@
+ 
+ static lfs_t lfs;
+ static lfs_size_t lfs_flash_addr;
++static struct lfs_config lfs_cfg;
++#define KV_MOUNT_TRIES 5
+ #endif
+ 
+ static tal_kv_cfg_t lfs_kv_cfg;
+ static MUTEX_HANDLE lfs_mutex;
++static TAL_KV_STATE_E kv_state = TAL_KV_CLOSED;
++static int kv_mount_error;
++static int kv_mount_tries;
+ 
+ extern int kv_serialize(const kv_db_t *db, const uint32_t dbcnt, char **out, uint32_t *out_len);
+ extern int kv_deserialize(const char *in, kv_db_t *db, const uint32_t dbcnt);
+@@ -56,14 +61,34 @@ static int user_provided_block_device_sync(const struct lfs_config *c)
+ }
+ #endif
+ 
++#if !(defined(ENABLE_FILE_SYSTEM) && (ENABLE_FILE_SYSTEM == 1))
++/* TRUE only when every byte was read and is 0xFF. */
++static BOOL_T kv_area_blank(uint32_t size)
++{
++    uint8_t chunk[256];
++
++    for (uint32_t offset = 0; offset < size; offset += sizeof(chunk)) {
++        if (OPRT_OK != tkl_flash_read(lfs_flash_addr + offset, chunk, sizeof(chunk))) {
++            return FALSE;
++        }
++        for (uint32_t i = 0; i < sizeof(chunk); i++) {
++            if (0xFF != chunk[i]) {
++                return FALSE;
++            }
++        }
++    }
++    return TRUE;
++}
++#endif
++
+ /* Storage helpers: callers hold lfs_mutex for read, write, and remove. */
+ static OPERATE_RET kv_storage_init(void)
+ {
+ #if defined(ENABLE_FILE_SYSTEM) && (ENABLE_FILE_SYSTEM == 1)
++    kv_state = TAL_KV_OK;
+     return OPRT_OK;
+ #else
+     TUYA_FLASH_BASE_INFO_T info;
+-    static struct lfs_config lfs_cfg;
+     int result;
+ 
+     if (OPRT_OK != tkl_flash_get_one_type_info(TUYA_FLASH_TYPE_UF, &info) || 0 == info.partition[0].block_size) {
+@@ -84,15 +109,29 @@ static OPERATE_RET kv_storage_init(void)
+     lfs_cfg.lookahead_size = lfs_cfg.block_count / 8 + (8 - (lfs_cfg.block_count / 8));
+     lfs_cfg.block_cycles = 500;
+ 
+-    result = lfs_mount(&lfs, &lfs_cfg);
+-    if (LFS_ERR_OK != result) {
+-        result = lfs_format(&lfs, &lfs_cfg);
++    /* The licence and the pairing are in here: never format an area that holds
++     * data because opening it failed. Only a blank area is set up. */
++    kv_mount_error = LFS_ERR_OK;
++    for (kv_mount_tries = 1;; kv_mount_tries++) {
++        result = lfs_mount(&lfs, &lfs_cfg);
+         if (LFS_ERR_OK == result) {
+-            result = lfs_mount(&lfs, &lfs_cfg);
++            kv_state = TAL_KV_OK;
++            return OPRT_OK;
+         }
++        kv_mount_error = result;
++        if (kv_mount_tries >= KV_MOUNT_TRIES) {
++            break;
++        }
++        tal_system_sleep(50);
+     }
+-
+-    return (LFS_ERR_OK == result) ? OPRT_OK : OPRT_COM_ERROR;
++    if (kv_area_blank(lfs_cfg.block_size * lfs_cfg.block_count) && LFS_ERR_OK == lfs_format(&lfs, &lfs_cfg) &&
++        LFS_ERR_OK == lfs_mount(&lfs, &lfs_cfg)) {
++        kv_state = TAL_KV_NEW;
++        return OPRT_OK;
++    }
++    kv_state = TAL_KV_DAMAGED;
++    PR_ERR("kv storage cannot be opened: %d. Nothing was erased.", kv_mount_error);
++    return OPRT_COM_ERROR;
+ #endif
+ }
+ 
+@@ -249,6 +288,42 @@ int tal_kv_init(tal_kv_cfg_t *kv_cfg)
+     return kv_storage_init();
+ }
+ 
++TAL_KV_STATE_E tal_kv_state(int *mount_error, int *mount_tries)
++{
++    if (mount_error) {
++        *mount_error = kv_mount_error;
++    }
++    if (mount_tries) {
++        *mount_tries = kv_mount_tries;
++    }
++    return kv_state;
++}
++
++int tal_kv_erase_damaged(void)
++{
++#if defined(ENABLE_FILE_SYSTEM) && (ENABLE_FILE_SYSTEM == 1)
++    return OPRT_NOT_SUPPORTED;
++#else
++    OPERATE_RET result = OPRT_COM_ERROR;
++
++    if (TAL_KV_DAMAGED != kv_state) {
++        return OPRT_INVALID_PARM;
++    }
++    tal_mutex_lock(lfs_mutex);
++    if (LFS_ERR_OK == lfs_format(&lfs, &lfs_cfg) && LFS_ERR_OK == lfs_mount(&lfs, &lfs_cfg)) {
++        kv_state = TAL_KV_NEW;
++        result = OPRT_OK;
++    }
++    tal_mutex_unlock(lfs_mutex);
++    return result;
++#endif
++}
++
++static BOOL_T kv_usable(void)
++{
++    return TAL_KV_OK == kv_state || TAL_KV_NEW == kv_state;
++}
++
+ int tal_kv_set(const char *key, const uint8_t *value, size_t length)
+ {
+     uint8_t *encrypted = NULL;
+@@ -259,6 +334,10 @@ int tal_kv_set(const char *key, const uint8_t *value, size_t length)
+         return OPRT_INVALID_PARM;
+     }
+ 
++    if (!kv_usable()) {
++        return OPRT_RESOURCE_NOT_READY;
++    }
++
+     PR_DEBUG("key:%s, len %u", key, (unsigned int)length);
+     result = kv_encrypt(value, length, &encrypted, &encrypted_length);
+     if (OPRT_OK != result) {
+@@ -284,6 +363,9 @@ int tal_kv_get(const char *key, uint8_t **value, size_t *length)
+     }
+     *value = NULL;
+     *length = 0;
++    if (!kv_usable()) {
++        return OPRT_RESOURCE_NOT_READY;
++    }
+ 
+     tal_mutex_lock(lfs_mutex);
+     result = kv_storage_read(key, &encrypted, &encrypted_length);
+@@ -308,6 +390,9 @@ int tal_kv_del(const char *key)
+     if (NULL == key) {
+         return OPRT_INVALID_PARM;
+     }
++    if (!kv_usable()) {
++        return OPRT_RESOURCE_NOT_READY;
++    }
+ 
+     tal_mutex_lock(lfs_mutex);
+     result = kv_storage_remove(key);

@@ -18,6 +18,8 @@
 #define LOW_RANGE_PERMILLE  4631
 #define HIGH_RANGE_PERMILLE 1513
 
+#define OUTLIER_MV        200 /* at the pin, distance from the median */
+
 #define USB_LIFT_MV       50 /* charging raises the terminal voltage */
 
 static const struct {
@@ -31,14 +33,15 @@ bool taikongren_battery_convert(const int32_t *pin_mv, size_t count, bool usb_pr
                           uint32_t *battery_mv, TAIKONGREN_BATT_RAW_T *raw)
 {
     int32_t  sorted[TAIKONGREN_BATT_SAMPLES];
-    size_t   used = 0;
+    int32_t  middle;
+    size_t   used = 0, near = 0;
     uint32_t sum = 0, average, mv;
 
     if (NULL == pin_mv || NULL == battery_mv || count > TAIKONGREN_BATT_SAMPLES) {
         return false;
     }
 
-    /* Keep plausible readings, insertion-sorted. */
+    /* Keep plausible samples, insertion-sorted. */
     for (size_t i = 0; i < count; i++) {
         size_t j = used;
         if (pin_mv[i] < PIN_MV_MIN || pin_mv[i] > PIN_MV_MAX) {
@@ -55,11 +58,19 @@ bool taikongren_battery_convert(const int32_t *pin_mv, size_t count, bool usb_pr
         return false;
     }
 
-    /* Mean without the two lowest and two highest readings. */
-    for (size_t i = 2; i < used - 2; i++) {
-        sum += (uint32_t)sorted[i];
+    /*
+     * Median filter against outliers: drop what lies far from the median, then
+     * take the mean. The median itself is not the result, because normal
+     * samples already spread by 130 mV and their mean is much steadier.
+     */
+    middle = sorted[used / 2];
+    for (size_t i = 0; i < used; i++) {
+        if (sorted[i] >= middle - OUTLIER_MV && sorted[i] <= middle + OUTLIER_MV) {
+            sum += (uint32_t)sorted[i];
+            near++;
+        }
     }
-    average = sum / (uint32_t)(used - 4);
+    average = sum / (uint32_t)near; /* the median itself is always near */
 
     mv = average * (average < PIN_RANGE_SPLIT ? LOW_RANGE_PERMILLE : HIGH_RANGE_PERMILLE) / 1000;
     mv = mv * trim_permille / 1000;

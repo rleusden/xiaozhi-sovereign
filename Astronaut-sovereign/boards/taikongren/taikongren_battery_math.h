@@ -9,8 +9,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define TAIKONGREN_BATT_SAMPLES   16
-#define TAIKONGREN_BATT_MIN_VALID 8
+#define TAIKONGREN_BATT_SAMPLES   32 /* the most the SDK can take: ADC_BUF_SIZE in tkl_adc.c */
+#define TAIKONGREN_BATT_MIN_VALID 16
 #define TAIKONGREN_BATT_MV_MIN    2500 /* outside this window the reading is rejected */
 #define TAIKONGREN_BATT_MV_MAX    4300 /* highest plausible cell voltage; a higher result means a wrong scale */
 

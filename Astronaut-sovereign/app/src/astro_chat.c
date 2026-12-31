@@ -8,9 +8,11 @@
 
 #if defined(ENABLE_AI_COMPONENTS) && (ENABLE_AI_COMPONENTS == 1)
 
+#include "ai_audio_input.h"
 #include "ai_chat_main.h"
 #include "ai_manage_mode.h"
 #include "ai_user_event.h"
+#include "tuya_ai_agent.h"
 
 #include "board_com_api.h"
 #include "astro_character.h"
@@ -105,7 +107,15 @@ void astro_chat_press(void)
 #if defined(ASTRO_PETRA) && (ASTRO_PETRA == 1)
     astro_petra_button();
 #endif
-    if (sg_online) { /* the screen already shows why talking is impossible */
+    if (!sg_online) { /* the screen already shows why talking is impossible */
+        return;
+    }
+    if (ASTRO_STATE_LISTEN == astro_state_get()) {
+        /* Second press: stop listening and drop what was said so far. */
+        astro_chat_end();
+        ai_audio_input_reset();
+        tuya_ai_agent_event(AI_EVENT_CHAT_BREAK, 0);
+    } else {
         ai_mode_handle_key(TDL_BUTTON_PRESS_SINGLE_CLICK, NULL);
     }
 }

@@ -95,18 +95,23 @@ static void test_battery(void)
     CHECK(convert(877, false, 1000, &mv) && mv == 4061);
     CHECK(!convert(955, false, 1000, &mv)); /* 4422 mV: the scale must be wrong */
     /* first test on the device: refused, but visible for calibration */
-    int32_t         first[16];
+    int32_t         first[32];
     TAIKONGREN_BATT_RAW_T raw = {0};
-    for (int i = 0; i < 16; i++) {
+    for (int i = 0; i < 32; i++) {
         first[i] = i % 2 ? 948 : 1074;
     }
-    CHECK(!taikongren_battery_convert(first, 16, true, 1000, &mv, &raw) && raw.mean_mv == 1011 && raw.battery_mv == 4681);
-    CHECK(taikongren_battery_convert(first, 16, false, 881, &mv, &raw) && mv == 4123); /* factor 4.08 */
+    CHECK(!taikongren_battery_convert(first, 32, true, 1000, &mv, &raw) && raw.mean_mv == 1011 && raw.battery_mv == 4681);
+    CHECK(taikongren_battery_convert(first, 32, false, 881, &mv, &raw) && mv == 4123); /* factor 4.08 */
 
-    int32_t noisy[16] = {800, 800, 0, 3300, 800, 800, 800, 800, 800, 800, 800, 800, 800, 800, 2000, 800};
-    CHECK(taikongren_battery_convert(noisy, 16, false, 1000, &mv, NULL) && mv == 3704);
-    int32_t few[16] = {800, 800, 800, 800, 800, 800, 800};
-    CHECK(!taikongren_battery_convert(few, 16, false, 1000, &mv, NULL));
+    int32_t noisy[32], few[32] = {0};
+    for (int i = 0; i < 32; i++) {
+        noisy[i] = i % 4 ? 800 : 2000; /* eight outliers */
+    }
+    CHECK(taikongren_battery_convert(noisy, 32, false, 1000, &mv, NULL) && mv == 3704);
+    for (int i = 0; i < 15; i++) {
+        few[i] = 800;
+    }
+    CHECK(!taikongren_battery_convert(few, 32, false, 1000, &mv, NULL));
 
     CHECK(taikongren_battery_percent(3000) == 0 && taikongren_battery_percent(3300) == 0);
     CHECK(taikongren_battery_percent(3700) == 38 && taikongren_battery_percent(4300) == 100);
@@ -273,6 +278,45 @@ static void test_misc(void)
     CHECK(console_hides("Auth x " KEY32) && console_hides(KEY32));
     CHECK(!console_hides("hw keys") && !console_hides("auth-read") && !console_hides(""));
     CHECK(!console_hides("ota-approve " KEY32));
+
+    char out[80];
+    CHECK(pairing_log_text("[ty E][ble_mgr.c:313] ble packet decrypt err:3\r\n", out, sizeof(out)));
+    CHECK(strstr(out, "AuthKey probably wrong") && !strchr(out, '\r') && !strchr(out, '\n'));
+    CHECK(pairing_log_text("errorMsg:" KEY32 KEY32 KEY32 KEY32 "\n", out, sizeof(out)) && strlen(out) < sizeof(out));
+    CHECK(!pairing_log_text("token: " KEY32, out, sizeof(out)) && !pairing_log_text("ssid home", out, sizeof(out)));
+    CHECK(pairing_log_text("ble event: closed, reason 0x13\n", out, sizeof(out)) && strstr(out, "reason 0x13]"));
+    CHECK(pairing_log_text("ble channel type:1\n", out, sizeof(out)) && strstr(out, "complete"));
+    CHECK(pairing_log_text("ble channel total len err:0\n", out, sizeof(out)) && strstr(out, "REFUSED"));
+    CHECK(!pairing_log_text("ble raw packet 01 02", out, sizeof(out)) && !pairing_log_text("", out, sizeof(out)));
+
+    const char *const names[] = {"none", "charging", "charge_done"};
+    const char *const other[] = {"full", "x", NULL};
+    CHECK(charge_state(false, false) == CHARGE_STATE_NONE && charge_state(true, true) == CHARGE_STATE_CHARGING);
+    CHECK(charge_state(true, false) == CHARGE_STATE_DONE && charge_state(false, true) == CHARGE_STATE_CHARGING);
+    CHECK(charge_name_find(names, 3, 0) == 0 && charge_name_find(names, 3, 1) == 1 && charge_name_find(names, 3, 2) == 2);
+    CHECK(charge_name_find(other, 3, 2) == 0 && charge_name_find(other, 3, 1) == -1 && charge_name_find(NULL, 3, 1) == -1);
+    CHECK(charge_name_find(names, 3, 3) == -1 && charge_name_find(names, 0, 1) == -1);
+    MV_AVERAGE_T a = {0};
+    for (int i = 0; i < 4; i++) {
+        mv_average_add(&a, 4100);
+    }
+    CHECK(mv_average_get(&a) == 0);
+    mv_average_add(&a, 4000);
+    CHECK(mv_average_get(&a) == 4080);
+    for (int i = 0; i < 30; i++) {
+        mv_average_add(&a, i % 2 ? 4000 : 3900);
+    }
+    CHECK(mv_average_get(&a) == 3950 && a.count == 30);
+    for (int i = 0; i < 30; i++) {
+        mv_average_add(&a, 3280);
+    }
+    CHECK(mv_average_get(&a) == 3280);
+    CHECK(percent_report_due(-1, 80, UINT32_MAX) && !percent_report_due(-1, 80, 119999));
+    CHECK(percent_report_due(80, 83, 120000) && percent_report_due(80, 77, 120000));
+    CHECK(!percent_report_due(80, 82, 900000) && !percent_report_due(80, 78, 900000));
+    CHECK(!percent_report_due(80, 40, 119999) && !percent_report_due(80, -1, 900000));
+    CHECK(press_is_short(1000, 1200) && press_is_short(1000, 2500) && !press_is_short(1000, 2501));
+    CHECK(!press_is_short(0, 6900) && press_is_short(0xFFFFFFF0u, 100));
 
     POWER_KEY_GUARD_T g = {0};
     CHECK(!power_key_guard_allows_off(&g));

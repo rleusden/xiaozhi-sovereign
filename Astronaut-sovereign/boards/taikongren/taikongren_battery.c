@@ -8,6 +8,11 @@
 #include "taikongren_pins.h"
 #include "board_com_api.h"
 
+uint8_t board_battery_percent(uint32_t mv)
+{
+    return taikongren_battery_percent(mv);
+}
+
 #if defined(TAIKONGREN_ENABLE_BATTERY) && (TAIKONGREN_ENABLE_BATTERY == 1)
 
 static BOOL_T sg_ready = FALSE;

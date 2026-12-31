@@ -34,7 +34,7 @@ If you move the SDK folder after a build, its cache still holds the old path and
 
 Profiles: `bringup`, `minimal`, `petra` and `demo`, see the README.
 
-Results are in `out/<profile>/`:
+Results are in `out/<profile>/`. With local.config or an external character pack, use `out/<profile>-private/` instead.
 
 | File | Use |
 |---|---|
@@ -43,7 +43,7 @@ Results are in `out/<profile>/`:
 | `*_UG_*.bin` | OTA update file, not used yet |
 | `app.elf` | Needed to decode a crash log. Keep it with the image |
 
-### What has been compiled
+### Earlier build measurements (before the refactor)
 
 Built in Ubuntu packages of Arm GCC 10.3-2021.07, because the SDK's download host was not reachable in the build
 environment. The SDK normally installs 10.3-2021.10. Your sizes and hashes can therefore differ.
@@ -96,21 +96,34 @@ Settings in `local.config` apply to all profiles. Never put a UUID or AuthKey th
    backup. It must be identical. Then never write one device's dump to another device.
 
 The images end below `0x3DC000`. The original identity areas (`0x7CD000` and `0x7DD000`) and the radio calibration
-are outside them. The firmware stores its own settings in `0x7ED000-0x7FCFFF` and may format that area.
+are outside them. The firmware stores its own settings (licence and pairing) in
+`0x7ED000-0x7FCFFF`. Since 0.5.17 it only sets up that area when it is blank. When it holds data that cannot be opened,
+as on a device that still has other firmware data there, it reports `storage: DAMAGED` and erases nothing. Then
+`storage erase yes` erases that area only; enter the licence and pair again afterwards.
 
 ## 4. Register the product (device owner only)
 
 Follow the [Tuya Developer Platform walkthrough](tuya-platform.md) to register your T5 firmware,
 collect a licence and pair the device.
 
-### Which files does Tuya need?
+### Licence: from order to UUID and AuthKey
 
-| Purpose | Upload | Status |
-|---|---|---|
-| Run and activate a device that you flash yourself | The platform may require firmware registration before licence pickup | Test with your account |
-| OTA updates or ordering flashed modules | Firmware version `xx.xx.xx` with the QIO, UA and UG files the form asks for | Later (AST-014). The device refuses it until you approve its MD5, see below |
+Based on Tuya's documentation, read on 29 December 2026. Not yet carried out with this product.
 
-Check the requirements for your product and licence before enabling a firmware version. Keep OTA rules disabled during initial testing. If the PID has more than one firmware, set `CONFIG_ASTRO_FIRMWARE_KEY`.
+1. Create the product first; the licence is assigned to a product ID (PID) at pickup. **Check that it is the Astronaut product.**
+   Tuya's Chinese documentation says the AuthKey is strongly bound to PID and UUID.
+2. Hardware Development: cloud access mode TuyaOS AI, a T5 module, Add Custom Firmware, upload firmware, save and enable.
+   The platform offers delivery forms depending on the module, the firmware and its status. Without this step the pickup is blocked.
+3. Purchase > Order > Purchase > Production Order > Initiate Pickup List. Delivery mode **License List**, not Credential.
+4. Order list > pickup list > download with a verification code. The spreadsheet holds UUID and AuthKey.
+
+| Form field | File |
+|---|---|
+| Production firmware | `*_QIO_*.bin` |
+| User area firmware | `*_UA_*.bin` |
+| Firmware update | `*_UG_*.bin` |
+
+Tuya's TuyaOpen licence guide accepts any placeholder file here. The upload does not flash the device. Do not create an OTA rule.
 
 ### Approving an update
 

@@ -94,13 +94,47 @@ static void __cmd_auth_reset(int argc, char *argv[])
     astro_console_write(OPRT_OK == uuid && OPRT_OK == authkey ? "Licence removed." : "No complete licence was stored.");
 }
 
+static void __show_storage(void)
+{
+    int            error = 0, tries = 0;
+    TAL_KV_STATE_E state = tal_kv_state(&error, &tries);
+    char           line[120];
+
+    if (TAL_KV_OK == state && 0 == error) {
+        snprintf(line, sizeof(line), "storage: ok");
+    } else if (TAL_KV_OK == state) {
+        snprintf(line, sizeof(line), "storage: ok, contents kept, but try %d was needed (error %d)", tries, error);
+    } else if (TAL_KV_NEW == state) {
+        snprintf(line, sizeof(line), "storage: new and empty, the area was blank or erased on request");
+    } else {
+        snprintf(line, sizeof(line), "storage: DAMAGED (error %d), nothing was erased", error);
+    }
+    astro_console_write(line);
+}
+
+static void __cmd_storage(int argc, char *argv[])
+{
+    if (argc == 3 && 0 == strcmp(argv[1], "erase") && 0 == strcmp(argv[2], "yes")) {
+        if (TAL_KV_DAMAGED != tal_kv_state(NULL, NULL)) {
+            astro_console_write("Refused: only damaged storage can be erased.");
+            return;
+        }
+        astro_console_write(OPRT_OK == tal_kv_erase_damaged() ? "Storage erased. Enter the licence again and restart."
+                                                               : "Erasing failed.");
+        return;
+    }
+    __show_storage();
+}
+
 OPERATE_RET astro_auth_init(void)
 {
     static const ASTRO_COMMAND_T commands[] = {
         {"auth", "auth <uuid> <authkey>", __cmd_auth},
         {"auth-read", "auth-read    is a licence stored?", __cmd_auth_read},
         {"auth-reset", "auth-reset   remove the licence", __cmd_auth_reset},
+        {"storage", "storage [erase yes]   state of the memory for licence and pairing", __cmd_storage},
     };
     astro_console_register(commands, sizeof(commands) / sizeof(commands[0]));
+    __show_storage();
     return OPRT_OK;
 }

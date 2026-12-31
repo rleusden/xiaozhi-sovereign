@@ -8,7 +8,8 @@ if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     list() { git ls-files -z --cached --others --exclude-standard; }
 else
     list() { find . -type f -not -path './sdk/*' -not -path './out/*' -not -path './app/.build/*' \
-        -not -path './app/dist/*' -not -path './app/generated/*' -not -path './app/app_default.config' -print0; }
+        -not -path './app/dist/*' -not -path './app/generated/*' -not -path './app/app_default.config' \
+        -not -path './assets/characters/private*' -print0; }
 fi
 bad=0
 while IFS= read -r -d '' file; do

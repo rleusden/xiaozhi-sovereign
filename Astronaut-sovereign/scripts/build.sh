@@ -5,7 +5,8 @@
 #   scripts/build.sh <bringup|minimal|petra|demo> [character folder]
 #
 # app/config/local.config (your product ID) is added when it exists.
-# Results go to out/<profile>/.
+# Results go to out/<profile>/, or out/<profile>-private/ when the character
+# folder is private, so that a private image never ends up in a release file.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 root=$PWD
@@ -13,10 +14,10 @@ root=$PWD
 profile=${1:-}
 character=${2:-assets/characters/placeholder}
 sdk=${TUYAOPEN_DIR:-$root/sdk}
-
-if [ -z "$profile" ] || [ ! -f "app/config/$profile.config" ]; then
-    sed -n '3,9s/^# \{0,1\}//p' "$0"
-    exit 1
+out=out/$profile
+case "$profile" in bringup|minimal|petra|demo) ;; *) echo "Choose bringup, minimal, petra or demo" >&2; exit 1 ;; esac
+if [[ "$character" != assets/characters/placeholder || -f app/config/local.config ]]; then
+    out=out/$profile-private
 fi
 if [ -f app/config/local.config ] && grep -Eq 'CONFIG_(BOARD_CHOICE_)?A53M_' app/config/local.config; then
     echo "Legacy board settings in app/config/local.config. See docs/build.md before building." >&2
@@ -28,6 +29,11 @@ if ! grep -qs '^config BOARD_CHOICE_TAIKONGREN_V1_2$' "$sdk/boards/T5AI/Kconfig"
 fi
 if ! grep -qs upgrade_approve "$sdk/src/tuya_cloud_service/cloud/tuya_iot.c"; then
     echo "The SDK would install updates without asking. Run scripts/setup_sdk.sh first." >&2
+    exit 1
+fi
+
+if ! grep -qs tal_kv_erase_damaged "$sdk/src/tal_kv/src/tal_kv.c"; then
+    echo "The SDK could erase the licence by itself. Run scripts/setup_sdk.sh first." >&2
     exit 1
 fi
 
@@ -69,9 +75,9 @@ grep -q '^CONFIG_ASTRO_PETRA=y' app/.build/cache/using.config || absent+=("@PETR
 grep -q '^CONFIG_ASTRO_HW_TEST=y' app/.build/cache/using.config || absent+=("hw batt" "hardware tests")
 python3 "$root/scripts/check_image.py" "${images[0]}" "${absent[@]}"
 
-rm -rf "out/$profile"
-mkdir -p "out/$profile"
-cp "${images[@]}" "out/$profile/"
-cp "$elf" "out/$profile/app.elf" # to decode crash logs
-(cd "out/$profile" && sha256sum -- *.bin > SHA256SUMS && md5sum -- *_UG_*.bin > MD5-for-ota-approve && cat SHA256SUMS)
-echo "Images are in out/$profile"
+rm -rf "$out"
+mkdir -p "$out"
+cp "${images[@]}" "$out/"
+cp "$elf" "$out/app.elf" # to decode crash logs
+(cd "$out" && sha256sum -- *.bin > SHA256SUMS && md5sum -- *_UG_*.bin > MD5-for-ota-approve && cat SHA256SUMS)
+echo "Images are in $out"

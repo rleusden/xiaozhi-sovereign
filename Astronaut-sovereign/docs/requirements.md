@@ -1,6 +1,6 @@
 # Requirements
 
-AST-001 to AST-015 come from the Phase 2 brief; their status is in [validation.md](validation.md). This file adds network
+GER-001 to GER-015 come from the Phase 2 brief; their status is in [validation.md](validation.md). This file adds network
 resilience and test control, based on the loss of the original device after a cold start outside Wi-Fi coverage. The cause
 of that loss is not known, so the requirements cover every path that could lead to it.
 
@@ -29,7 +29,7 @@ of that loss is not known, so the requirements cover every path that could lead 
 
 | ID | Requirement | Status | How |
 |---|---|---|---|
-| W-1 | External power: no inactivity switch-off | Done | Depends on P22 (provisional) or the charging signal |
+| W-1 | External power: no inactivity switch-off | Done | Depends on P22 or the charging signal, both confirmed on the device |
 | W-2 | On battery and offline: off after 10 minutes | Done | `ASTRO_IDLE_OFF_OFFLINE_MIN` |
 | W-3 | On battery and online: off after 60 minutes unused | Done | `ASTRO_IDLE_OFF_ONLINE_MIN` |
 | W-4 | Conversations restart the time | Done | Also: a button press, a PETRA request and the start of pairing |
@@ -51,4 +51,4 @@ Details:
 |---|---|---|---|
 | O-1 | No update without explicit approval | Done | Small SDK patch; both update paths of the SDK pass through it |
 | O-2 | Approval is for one exact file | Done | `ota-approve <md5>` on UART0; works once |
-| O-3 | Installing an approved update works | Open | AST-014, not tested |
+| O-3 | Installing an approved update works | Open | GER-014, not tested |

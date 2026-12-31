@@ -1,7 +1,7 @@
 /*
  * SPDX-License-Identifier: Apache-2.0
  *
- * Pin map of PCB "taikongren_20260331_V1.2" (Taikongren V1.2 astronaut).
+ * Pin map of PCB "taikongren_20260331_V1.2" (TAIKONGREN AI Astronaut).
  *
  * [C] confirmed: the stock V2.0.6 firmware uses the pin for this function.
  * [P] probable : follows from elimination or platform defaults.
@@ -17,7 +17,7 @@
 #define TAIKONGREN_PIN_POWER_LATCH  TUYA_GPIO_NUM_8  /* [C] high = stay powered */
 #define TAIKONGREN_PIN_BUTTON       TUYA_GPIO_NUM_9  /* [C] pin; level: see TAIKONGREN_BUTTON_* in Kconfig */
 #define TAIKONGREN_PIN_AUX_A        TUYA_GPIO_NUM_12 /* [U] high from start */
-#define TAIKONGREN_PIN_AUX_B        TUYA_GPIO_NUM_20 /* [U] high while active */
+#define TAIKONGREN_PIN_AUX_B        TUYA_GPIO_NUM_20 /* [U] stock: low after a cold start, high after waking */
 
 /* The device has one button. The stock firmware also reads P13 as a talk key;
  * whether that input is connected is not known. It is only shown by 'hw keys'. */
@@ -30,9 +30,13 @@
 #define TAIKONGREN_PIN_LCD_RST      TUYA_GPIO_NUM_46 /* [C] active low */
 #define TAIKONGREN_PIN_LCD_BL       TUYA_GPIO_NUM_34 /* [C] active high */
 
-/* LED face: UART2, platform default pins RX P30, TX P31 [P] */
+#define TAIKONGREN_PIN_LCD_SCK      TUYA_GPIO_NUM_14 /* [P] only for the wire test */
+#define TAIKONGREN_PIN_LCD_MOSI     TUYA_GPIO_NUM_16 /* [P] only for the wire test */
+
+/* LED face: UART2, platform default pins RX P30 [P], TX P31 [C] */
 #define TAIKONGREN_FACE_UART        TUYA_UART_NUM_2  /* [C] */
 #define TAIKONGREN_FACE_BAUD        9600             /* [C] */
+#define TAIKONGREN_PIN_FACE_TX      TUYA_GPIO_NUM_31 /* [C] only for the wire test */
 
 /* Ambient lights on P24. P24 is PWM4 of the chip, which TuyaOpen calls channel
  * 1 (channel 4 is P36). The stock log confirms "PWM(ch=1, pin=24)". */

@@ -22,6 +22,7 @@
 #include "board_com_api.h"
 #include "astro_app.h"
 #include "astro_character.h"
+#include "astro_logic.h"
 
 #if defined(ENABLE_COMP_AI_AUDIO) && (ENABLE_COMP_AI_AUDIO == 1)
 #include "ai_audio_player.h"
@@ -49,6 +50,12 @@ extern void bk_printf(const char *format, ...);
 static void __log_output(const char *text)
 {
     bk_printf("%s", text);
+#if defined(ASTRO_HW_TEST) && (ASTRO_HW_TEST == 1) && (!defined(ASTRO_BRINGUP) || (ASTRO_BRINGUP == 0))
+    char line[200];
+    if (pairing_log_text(text, line, sizeof(line))) {
+        astro_console_write(line);
+    }
+#endif
 }
 
 /* Without the transcript switch the SDK's own logging must stay quiet from the
@@ -131,11 +138,17 @@ static void __event_handler(tuya_iot_client_t *client, tuya_event_msg_t *event)
         break;
 
     case TUYA_EVENT_BIND_TOKEN_ON:
+#if defined(ASTRO_HW_TEST) && (ASTRO_HW_TEST == 1)
+        astro_console_write("pair: 6 Wi-Fi details received, connecting. Type net to follow");
+#endif
         astro_net_pairing_started();
         break;
 
     case TUYA_EVENT_ACTIVATE_SUCCESSED:
         astro_net_activated(TRUE);
+#if defined(ASTRO_HW_TEST) && (ASTRO_HW_TEST == 1)
+        astro_console_write("pair: 8 activated");
+#endif
         break;
 
     case TUYA_EVENT_MQTT_CONNECTED:
@@ -200,7 +213,15 @@ static void __run_cloud(void)
     assert(OPRT_OK == rt);
 
     netmgr_init(NETCONN_WIFI);
-    netmgr_conn_set(NETCONN_WIFI, NETCONN_CMD_NETCFG, &(netcfg_args_t){.type = NETCFG_TUYA_BLE | NETCFG_TUYA_WIFI_AP});
+
+    netcfg_args_t pairing = {.type = NETCFG_TUYA_BLE | NETCFG_TUYA_WIFI_AP};
+#if defined(ASTRO_HW_TEST) && (ASTRO_HW_TEST == 1)
+    if (astro_net_ble_only()) {
+        pairing.type = NETCFG_TUYA_BLE;
+        astro_console_write("pair: Bluetooth only");
+    }
+#endif
+    netmgr_conn_set(NETCONN_WIFI, NETCONN_CMD_NETCFG, &pairing);
 
     /* Seconds between attempts. The last value repeats for ever, so a device
      * without Wi-Fi rests most of the time but always recovers by itself. */
@@ -244,6 +265,9 @@ static void __app_main(void)
     tal_workq_init();
     tal_time_service_init();
     astro_console_init();
+#if defined(ASTRO_HW_TEST) && (ASTRO_HW_TEST == 1)
+    astro_console_printf("start: %s, reset reason %d", PROJECT_VERSION, tal_system_get_reset_reason(NULL));
+#endif
     astro_auth_init();
     astro_state_init();
 #if !defined(ASTRO_BRINGUP) || (ASTRO_BRINGUP == 0)
@@ -262,6 +286,9 @@ static void __app_main(void)
     }
 #if defined(ASTRO_HW_TEST) && (ASTRO_HW_TEST == 1)
     astro_diag_init();
+#if !defined(ASTRO_BRINGUP) || (ASTRO_BRINGUP == 0)
+    astro_net_commands();
+#endif
 #endif
 #if defined(ASTRO_PETRA) && (ASTRO_PETRA == 1)
     if (OPRT_OK != astro_petra_init()) {

@@ -13,10 +13,12 @@
 #include "ai_audio_player.h"
 #endif
 
-#define POWER_HOLD_MS     2000
+#define POWER_HOLD_MS     7000 /* chosen by the owner */
 #define UNPAIR_TAPS       5
 #define TAP_WINDOW_MS     400 /* longest pause between two taps */
 #define BATTERY_PERIOD_MS 20000
+#define SAMPLE_PERIOD_MS  2000
+#define SPEAK_SKIP_MAX    60 /* samples, 2 minutes: then measure during speech as well */
 #define SHUTDOWN_SOUND_MS 4000
 #define TICK_MS           1000
 #define IDLE_WARNING_MS   30000
@@ -65,6 +67,47 @@ static void __do_power_off(void)
     tal_system_reset();
 }
 
+static MV_AVERAGE_T sg_average;
+static int          sg_percent = -1;
+
+/* Every 2 s. Measurements during speech are skipped: the speaker pulls the
+ * voltage down. A new charge status counts when seen twice in a row. */
+static void __sample_battery(void)
+{
+    static int      charge = -1, last_seen = -1, skipped = 0;
+    BOARD_BATTERY_T battery;
+
+    if (OPRT_OK != board_battery_read(&battery)) {
+        sg_on_battery = false;
+        return;
+    }
+    sg_on_battery = !battery.usb_present;
+
+    int seen = (int)charge_state(battery.usb_present, battery.charging);
+    if (seen != charge && (charge < 0 || seen == last_seen)) {
+        charge = seen;
+        memset(&sg_average, 0, sizeof(sg_average)); /* the charger shifts the voltage */
+    }
+    last_seen = seen;
+
+    if (ASTRO_STATE_SPEAK == astro_state_get() && skipped < SPEAK_SKIP_MAX) {
+        skipped++;
+    } else {
+        skipped = 0;
+        if (battery.valid && seen == charge) {
+            mv_average_add(&sg_average, battery.mv);
+        }
+    }
+
+    uint32_t mv = mv_average_get(&sg_average);
+    if (mv > 0) {
+        sg_percent = board_battery_percent(mv); /* otherwise keep the last level */
+    }
+#if !defined(ASTRO_BRINGUP) || (ASTRO_BRINGUP == 0)
+    astro_dp_battery(sg_percent, charge);
+#endif
+}
+
 static void __check_battery(void)
 {
     BOARD_BATTERY_T battery;
@@ -74,9 +117,12 @@ static void __check_battery(void)
         return;
     }
     sg_on_battery = !battery.usb_present;
-    ASTRO_LOG("battery valid=%d mv=%u pct=%u usb=%d charging=%d pin=%d..%d", battery.valid, battery.mv,
-              battery.percent, battery.usb_present, battery.charging, battery.pin_min_mv,
-               battery.pin_max_mv);
+
+    /* From here on the average counts, not this one measurement. */
+    battery.mv    = mv_average_get(&sg_average);
+    battery.valid = battery.mv > 0;
+    ASTRO_LOG("battery valid=%d mv=%u pct=%d usb=%d charging=%d pin=%d..%d", battery.valid, battery.mv, sg_percent,
+               battery.usb_present, battery.charging, battery.pin_min_mv, battery.pin_max_mv);
 
     if (battery.usb_present && ASTRO_STATE_LOW_BATTERY == astro_state_get()) {
         astro_state_rest();
@@ -136,7 +182,7 @@ static void __check_idle(void)
 
 static void __power_task(void *arg)
 {
-    uint32_t last_battery = 0;
+    uint32_t last_battery = 0, last_sample = 0;
     bool     first        = true;
 
     (void)arg;
@@ -151,6 +197,10 @@ static void __power_task(void *arg)
             astro_net_unpair(); /* waits for the cloud, so not in this task */
         }
         uint32_t now = (uint32_t)tal_system_get_millisecond();
+        if (first || now - last_sample >= SAMPLE_PERIOD_MS) {
+            last_sample = now;
+            __sample_battery();
+        }
         if (first || now - last_battery >= BATTERY_PERIOD_MS) {
             first        = false;
             last_battery = now;
@@ -175,6 +225,7 @@ void astro_power_off(const char *reason)
 #if !defined(TAIKONGREN_BUTTON_UNCONFIRMED) || (TAIKONGREN_BUTTON_UNCONFIRMED == 0)
 static TDL_BUTTON_HANDLE sg_button;
 static POWER_KEY_GUARD_T sg_guard;
+static uint32_t          sg_down_ms, sg_up_ms;
 
 static void __button_cb(char *name, TDL_BUTTON_TOUCH_EVENT_E event, void *arg)
 {
@@ -182,13 +233,21 @@ static void __button_cb(char *name, TDL_BUTTON_TOUCH_EVENT_E event, void *arg)
     (void)arg;
 
     switch (event) {
+    case TDL_BUTTON_PRESS_DOWN:
+        sg_down_ms = (uint32_t)tal_system_get_millisecond();
+        break;
     case TDL_BUTTON_PRESS_UP:
     case TDL_BUTTON_RECOVER_PRESS_UP:
+        sg_up_ms = (uint32_t)tal_system_get_millisecond();
         power_key_guard_update(&sg_guard, false);
         break;
     case TDL_BUTTON_PRESS_SINGLE_CLICK:
-        ASTRO_LOG("button: talk");
         astro_power_activity();
+        if (!press_is_short(sg_down_ms, sg_up_ms)) {
+            ASTRO_LOG("button: released before switching off, ignored");
+            break;
+        }
+        ASTRO_LOG("button: start or stop listening");
         astro_chat_press();
         break;
     case TDL_BUTTON_PRESS_REPEAT: /* exactly UNPAIR_TAPS taps */

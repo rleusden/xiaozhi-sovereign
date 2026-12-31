@@ -6,6 +6,7 @@
 #include "cJSON.h"
 #include "tuya_iot.h"
 
+#include "board_com_api.h"
 #include "astro_logic.h"
 #include "astro_types.h"
 
@@ -55,8 +56,14 @@ void astro_cloud_unpair(void);
 void astro_update_init(void);
 bool astro_update_approve(const cJSON *upgrade);
 
+/* astro_dp.c: battery and charge status in the app */
+void astro_dp_battery(int percent, int charge); /* percent -1: unknown */
+void astro_dp_poll(BOOL_T online); /* from the network task, every second */
+
 /* astro_net.c: where the connection stops, and recovery of a failed pairing */
 OPERATE_RET astro_net_init(void);
+BOOL_T      astro_net_ble_only(void); /* test images only */
+void        astro_net_commands(void); /* test images only */
 void        astro_net_activated(BOOL_T activated);
 void        astro_net_pairing_started(void); /* the app has sent the credentials */
 NET_STAGE_E astro_net_stage(void);

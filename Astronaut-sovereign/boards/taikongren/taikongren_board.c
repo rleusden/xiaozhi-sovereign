@@ -1,6 +1,6 @@
 /*
  * SPDX-License-Identifier: Apache-2.0
- * Taikongren V1.2 astronaut: power control and driver registration.
+ * TAIKONGREN AI Astronaut: power control and driver registration.
  */
 #include "tal_api.h"
 #include "tkl_gpio.h"
@@ -70,6 +70,25 @@ static void __aux_rails(TUYA_GPIO_LEVEL_E level)
     (void)level;
 #endif
 }
+
+#if defined(TAIKONGREN_HW_DIAG) && (TAIKONGREN_HW_DIAG == 1)
+OPERATE_RET board_lcd_wires(BOOL_T high)
+{
+    static const TUYA_GPIO_NUM_E pins[] = {TAIKONGREN_PIN_LCD_SCK, TAIKONGREN_PIN_LCD_MOSI, TAIKONGREN_PIN_LCD_CS, TAIKONGREN_PIN_LCD_DC,
+                                           TAIKONGREN_PIN_LCD_RST};
+
+    for (size_t i = 0; i < sizeof(pins) / sizeof(pins[0]); i++) {
+        __output(pins[i], high ? TUYA_GPIO_LEVEL_HIGH : TUYA_GPIO_LEVEL_LOW);
+    }
+    return OPRT_OK;
+}
+
+OPERATE_RET board_p20_set(BOOL_T high)
+{
+    __output(TAIKONGREN_PIN_AUX_B, high ? TUYA_GPIO_LEVEL_HIGH : TUYA_GPIO_LEVEL_LOW);
+    return OPRT_OK;
+}
+#endif
 
 void board_power_off(void)
 {
@@ -201,6 +220,8 @@ static OPERATE_RET __register_lcd(void)
     cfg.pixel_fmt            = TUYA_PIXEL_FMT_RGB565;
     cfg.rotation             = TUYA_DISPLAY_ROTATION_0;
     cfg.port                 = TAIKONGREN_LCD_SPI_PORT;
+    /* 26 MHz / (2 x clock) must not become 0, see Kconfig. */
+    _Static_assert(TAIKONGREN_LCD_SPI_MHZ <= 13 || TAIKONGREN_LCD_SPI_MHZ > 26, "LCD SPI clock gives divider 0");
     cfg.spi_clk              = TAIKONGREN_LCD_SPI_MHZ * 1000000;
     cfg.cs_pin               = TAIKONGREN_PIN_LCD_CS;
     cfg.dc_pin               = TAIKONGREN_PIN_LCD_DC;

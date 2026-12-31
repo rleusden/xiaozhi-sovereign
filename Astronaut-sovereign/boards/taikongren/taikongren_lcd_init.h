@@ -21,6 +21,9 @@
 
 /* clang-format off */
 static const uint8_t cTAIKONGREN_LCD_INIT_SEQ[] = {
+    /* The SDK driver waits 100 ms after reset; the controller needs 120 ms
+     * before SLPOUT, otherwise it stays asleep: picture black, memory filled. */
+    1,  100, ST7789_NOP,
     1,  120, ST7789_SLPOUT,
     2,  0,   ST7789_MADCTL,    TAIKONGREN_LCD_MADCTL,
     2,  0,   ST7789_COLMOD,    0x05,                         /* RGB565 */

@@ -23,7 +23,7 @@
 #define RX_BUFFER    4096
 #define POLL_MS      10
 #define MAX_ARGS     4
-#define MAX_TABLES   4
+#define MAX_TABLES   5
 
 static const ASTRO_COMMAND_T *sg_tables[MAX_TABLES];
 static size_t                  sg_counts[MAX_TABLES];

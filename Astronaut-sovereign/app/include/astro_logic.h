@@ -77,6 +77,32 @@ typedef struct {
 /* Call for each reading. An invalid reading never causes an action. */
 BATTERY_ACTION_E battery_policy_update(BATTERY_POLICY_T *policy, bool valid, uint32_t mv, bool usb_present);
 
+/* ---- battery in the app ---- */
+
+typedef enum { CHARGE_STATE_NONE = 0, CHARGE_STATE_CHARGING, CHARGE_STATE_DONE } CHARGE_STATE_E;
+
+CHARGE_STATE_E charge_state(bool usb_present, bool charging);
+
+/* Position of the state in the names of the product definition, or -1. */
+int charge_name_find(const char *const *names, int count, int state);
+
+/* Moving average over the last minute, one measurement every 2 s. */
+#define MV_AVERAGE_SIZE 30
+#define MV_AVERAGE_MIN  5
+typedef struct {
+    uint32_t mv[MV_AVERAGE_SIZE];
+    uint8_t  count, next;
+} MV_AVERAGE_T; /* start at 0, or clear to begin again */
+
+void     mv_average_add(MV_AVERAGE_T *average, uint32_t mv);
+uint32_t mv_average_get(const MV_AVERAGE_T *average); /* 0: not enough measurements yet */
+
+/* Report the level only after a real change, and not too often.
+ * sent is -1 when the cloud has no value from this connection yet. */
+#define PERCENT_REPORT_STEP   3
+#define PERCENT_REPORT_GAP_MS 120000u
+bool percent_report_due(int sent, int now, uint32_t since_last_ms);
+
 /* ---- inactivity ---- */
 
 typedef enum { IDLE_ACTION_NONE = 0, IDLE_ACTION_WARN, IDLE_ACTION_CANCEL, IDLE_ACTION_POWER_OFF } IDLE_ACTION_E;
@@ -105,7 +131,17 @@ bool update_approved(const char *offered_md5, const char *approved_md5);
  * long as an AuthKey, so a typing error does not reveal one. */
 bool console_hides(const char *line);
 
+/* Turn an SDK log line about pairing into one readable line. Only listed
+ * messages pass, so tokens, keys and Wi-Fi data never reach the console.
+ * Returns false for every other line. */
+bool pairing_log_text(const char *line, char *out, size_t out_size);
+
 /* ---- button ---- */
+
+/* The button driver calls every press below the switch-off time a click. Only
+ * a really short one starts or stops listening. */
+#define SHORT_PRESS_MAX_MS 1500
+bool press_is_short(uint32_t down_ms, uint32_t up_ms);
 
 /* The button is still held from switching on; ignore it until released once. */
 typedef struct {

@@ -27,3 +27,5 @@ __pycache__/
 /backups/
 /dumps/
 /logs/
+/assets/characters/*
+!/assets/characters/placeholder/

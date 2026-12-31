@@ -14,7 +14,7 @@ config BOARD_CONFIG
     select ENABLE_LVGL_DUAL_DISP_BUFF if (ENABLE_LIBLVGL)
     select ENABLE_LVGL_OS_FREERTOS if (LVGL_VERSION_9)
 
-menu "Taikongren V1.2 astronaut: hardware feature switches"
+menu "TAIKONGREN astronaut: hardware feature switches"
 
 config TAIKONGREN_ENABLE_AUX_RAILS
     bool "Drive P12 and P20 high (role unverified, stock firmware does this)"
@@ -26,11 +26,11 @@ config TAIKONGREN_ENABLE_AUX_RAILS
 
 choice
     prompt "Level of the button pin P9 while pressed"
-    default TAIKONGREN_BUTTON_UNCONFIRMED
+    default TAIKONGREN_BUTTON_ACTIVE_HIGH
     help
-      The stock firmware suggests low, the first test on the device suggests
-      high. The wrong choice makes the device switch itself off, so the button
-      is ignored until the level has been measured.
+      High while pressed, confirmed on the device on 30 December 2026: P9 reads
+      0 released and 1 pressed, and the button connects the battery voltage.
+      The wrong choice makes the device switch itself off.
 
 config TAIKONGREN_BUTTON_UNCONFIRMED
     bool "Not measured yet: ignore the button"
@@ -72,6 +72,9 @@ if (TAIKONGREN_ENABLE_LCD)
         int "LCD SPI clock in MHz (stock firmware: 48)"
         range 1 48
         default 48
+        help
+          Do not use 14 to 26: the SDK divides its 26 MHz clock by twice this
+          value and then gets 0. The build stops for those values.
 
     config TAIKONGREN_LCD_X_OFFSET
         int "LCD column offset"
@@ -79,18 +82,30 @@ if (TAIKONGREN_ENABLE_LCD)
         default 0
 
     config TAIKONGREN_LCD_Y_OFFSET
-        int "LCD row offset (stock firmware: 34)"
+        int "LCD row offset"
         range 0 80
-        default 34
+        default 80 if TAIKONGREN_LCD_ROTATE_180
+        default 0
+        help
+          The panel shows the first 240 of 320 memory rows. Rotated by 180
+          degrees these are rows 80 to 319 (confirmed on the device).
 
     config TAIKONGREN_LCD_ROTATE_180
-        bool "Rotate panel 180 degrees (stock firmware: yes)"
+        bool "Rotate panel 180 degrees, top of the picture at the flat cable"
         default y
+        help
+          On: right way up in the housing, where the flat cable points up
+          (owner's photo of the assembled device, 30 December 2026).
 endif
 
 config TAIKONGREN_ENABLE_FACE
     bool "LED face over UART2"
     default y
+
+config TAIKONGREN_HW_DIAG
+    bool "Extra test functions for LED face, LCD wires and P20 (bring-up only)"
+    depends on TAIKONGREN_ENABLE_FACE
+    default n
 
 config TAIKONGREN_ENABLE_AMBIENT
     bool "Ambient lights (PWM on P24)"
@@ -111,7 +126,10 @@ config TAIKONGREN_BATTERY_TRIM_PERMILLE
     int "Battery calibration: multimeter mV * 1000 / reported mV"
     depends on TAIKONGREN_ENABLE_BATTERY
     range 800 1200
-    default 1000
+    default 919
+    help
+      919 was measured on the first device on 29 December 2026 at 4132 mV.
+      Provisional: one voltage only. Check it on every device.
 
 config TAIKONGREN_LOG_ON_UART0
     bool "Send the system log to UART0 instead of the DEBUG pads (UART1)"

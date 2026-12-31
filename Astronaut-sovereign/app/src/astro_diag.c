@@ -12,6 +12,7 @@
 #include "tal_wifi.h"
 
 #include "board_com_api.h"
+#include "astro_character.h"
 
 #if defined(TAIKONGREN_ENABLE_AMBIENT) && (TAIKONGREN_ENABLE_AMBIENT == 1)
 #include "tdl_led_manage.h"
@@ -41,21 +42,22 @@ static void __result(const char *what, OPERATE_RET rt)
 #if defined(DIAG_LCD)
 #define LCD_SIDE 240
 
+static TDL_DISP_HANDLE_T sg_lcd; /* set once the normal driver is open */
+
 static void __lcd_fill(const char *name)
 {
-    static TDL_DISP_HANDLE_T      lcd;
     static TDL_DISP_FRAME_BUFF_T *frame;
     const uint32_t                bytes = LCD_SIDE * LCD_SIDE * 2;
     OPERATE_RET                   rt    = OPRT_OK;
 
-    if (NULL == lcd) {
-        lcd = tdl_disp_find_dev(DISPLAY_NAME);
-        if (NULL == lcd || OPRT_OK != (rt = tdl_disp_dev_open(lcd))) {
+    if (NULL == sg_lcd) {
+        sg_lcd = tdl_disp_find_dev(DISPLAY_NAME);
+        if (NULL == sg_lcd || OPRT_OK != (rt = tdl_disp_dev_open(sg_lcd))) {
             astro_console_printf("lcd: open failed (%d)", rt);
-            lcd = NULL;
+            sg_lcd = NULL;
             return;
         }
-        tdl_disp_set_brightness(lcd, 100);
+        tdl_disp_set_brightness(sg_lcd, 100);
         frame = tdl_disp_create_frame_buff(DISP_FB_TP_PSRAM, bytes);
         if (frame) {
             frame->fmt    = TUYA_PIXEL_FMT_RGB565;
@@ -68,11 +70,23 @@ static void __lcd_fill(const char *name)
         return;
     }
 
+    const uint8_t *portrait = NULL; /* RGB565, low byte first */
+    if (0 == strcmp(name, "portrait")) {
+        portrait = g_character.portrait;
+        if (NULL == portrait || LCD_SIDE != g_character.portrait_width || LCD_SIDE != g_character.portrait_height) {
+            astro_console_printf("lcd: this image has no %d x %d portrait", LCD_SIDE, LCD_SIDE);
+            return;
+        }
+    }
+
     uint16_t *pixel = (uint16_t *)frame->frame;
     for (int y = 0; y < LCD_SIDE; y++) {
         for (int x = 0; x < LCD_SIDE; x++) {
             uint16_t c = 0;
-            if (0 == strcmp(name, "red")) {
+            if (portrait) {
+                c = (uint16_t)(portrait[0] | portrait[1] << 8);
+                portrait += 2;
+            } else if (0 == strcmp(name, "red")) {
                 c = 0xF800;
             } else if (0 == strcmp(name, "green")) {
                 c = 0x07E0;
@@ -95,7 +109,7 @@ static void __lcd_fill(const char *name)
         }
     }
     tdl_disp_dev_rgb565_swap(pixel, LCD_SIDE * LCD_SIDE);
-    rt = tdl_disp_dev_flush(lcd, frame);
+    rt = tdl_disp_dev_flush(sg_lcd, frame);
     __result("lcd", rt);
 }
 #endif
@@ -233,6 +247,120 @@ static void __loop(const char *arg)
 
 /* ---- commands ---- */
 
+#if defined(TAIKONGREN_HW_DIAG) && (TAIKONGREN_HW_DIAG == 1)
+static BOOL_T __face_diag(const char *arg)
+{
+    if (0 == strcmp(arg, "start")) {
+        __result("face", board_face_start());
+    } else if (0 == strcmp(arg, "test")) {
+        astro_console_printf("face: 9 s: default face, 5 rows, 8 columns, all on");
+        __result("face", board_face_test());
+    } else if (0 == strcmp(arg, "wire")) {
+        OPERATE_RET rt = board_face_wire();
+        if (OPRT_OK != rt) {
+            __result("face", rt);
+            return TRUE;
+        }
+        for (int i = 0; i < BOARD_FACE_WIRE_STEPS; i++) {
+            astro_console_printf("face: data pin P31 is now %s", (i & 1) ? "HIGH, about 3.3 V" : "LOW, 0 V");
+            tal_system_sleep(BOARD_FACE_WIRE_STEP_MS);
+        }
+        astro_console_printf("face: wire test done, serial port active again");
+    } else if (0 == strcmp(arg, "info")) {
+        uint8_t  last[4];
+        uint32_t count = board_face_received(last, sizeof(last));
+        astro_console_printf("face: %u bytes received, newest first: %02x %02x %02x %02x", (unsigned)count, last[0],
+                              last[1], last[2], last[3]);
+    } else if (0 == strncmp(arg, "ctrl", 4) && arg[4] >= '0' && arg[4] <= '3' && '\0' == arg[5]) {
+        __result("face", board_face_control((uint8_t)(arg[4] - '0')));
+    } else {
+        return FALSE;
+    }
+    return TRUE;
+}
+
+static void __lcd_wires(void)
+{
+    for (int i = 0; i < 2; i++) {
+        board_lcd_wires(i);
+        astro_console_printf("lcd: SCK, MOSI, CS, DC and RST are now %s for 20 s", i ? "HIGH, about 3.3 V" : "LOW, 0 V");
+        tal_system_sleep(20000);
+    }
+    astro_console_printf("lcd: wire test done, restart the device before other LCD tests");
+}
+
+#if defined(DIAG_LCD)
+static void __lcd_slow(void)
+{
+    static const uint8_t reads[] = {0x04, 0x09, 0x0A}; /* identity, status, power mode */
+    BOOL_T               answer  = FALSE;
+
+    board_lcd_slow_start();
+    for (size_t i = 0; i < sizeof(reads); i++) {
+        uint32_t up   = board_lcd_read_raw(reads[i], TRUE);
+        uint32_t down = board_lcd_read_raw(reads[i], FALSE);
+
+        astro_console_printf("lcd: read %02x: %08x with pull-up, %08x with pull-down", reads[i], (unsigned)up,
+                              (unsigned)down);
+        if (up != 0 && up != 0xFFFFFFFF && up == down) {
+            answer = TRUE;
+        }
+    }
+    astro_console_printf(answer ? "lcd: the controller answers"
+                                 : "lcd: no clear answer (not proof of a fault: reading may not be wired)");
+    astro_console_printf("lcd: filling red, please wait");
+    board_lcd_slow_fill(0xF800);
+    astro_console_printf("lcd: should be RED now; filling green, please wait");
+    tal_system_sleep(3000);
+    board_lcd_slow_fill(0x07E0);
+    astro_console_printf("lcd: should be GREEN now. Restart before other LCD tests");
+}
+
+static void __lcd_stages(void)
+{
+    if (sg_lcd) {
+        astro_console_printf("lcd: the normal driver is already open, restart the device first");
+        return;
+    }
+    static const struct {
+        const char *name;
+        uint8_t     mhz;
+        BOOL_T      hw_commands;
+        BOOL_T      one_block;
+        uint16_t    colour;
+    } stages[] = {
+        {"1 BLUE:    13 MHz, picture by SPI", 13, FALSE, FALSE, 0x001F},
+        {"2 YELLOW:  48 MHz, picture by SPI", 48, FALSE, FALSE, 0xFFE0},
+        {"3 MAGENTA: 13 MHz, everything by SPI", 13, TRUE, FALSE, 0xF81F},
+        {"4 CYAN:    48 MHz, everything by SPI", 48, TRUE, FALSE, 0x07FF},
+        {"5 RED:     48 MHz, picture as one block", 48, TRUE, TRUE, 0xF800},
+    };
+
+    for (size_t i = 0; i < sizeof(stages) / sizeof(stages[0]); i++) {
+        OPERATE_RET rt;
+
+        astro_console_printf("lcd: stage %s", stages[i].name);
+        rt = board_lcd_stage(stages[i].mhz, stages[i].hw_commands, stages[i].one_block, stages[i].colour);
+        astro_console_printf("lcd: result %d, look now (6 s)", rt);
+        tal_system_sleep(6000);
+    }
+    astro_console_printf("lcd: stage 6 PATTERN: normal driver");
+    __lcd_fill("test");
+    astro_console_printf("lcd: stages done");
+}
+#endif
+
+static void __p20(const char *arg)
+{
+    if (0 != strcmp(arg, "on") && 0 != strcmp(arg, "off")) {
+        astro_console_printf("p20: use on or off");
+        return;
+    }
+    board_p20_set(0 == strcmp(arg, "on"));
+    astro_console_printf("p20: set %s", 0 == strcmp(arg, "on") ? "high" : "low");
+}
+#endif
+
 static void __face(const char *arg)
 {
     static const uint8_t all_on[BOARD_FACE_BITMAP_LEN] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
@@ -250,6 +378,10 @@ static void __face(const char *arg)
         __result("face", board_face_bitmap(row));
     } else if (0 == strcmp(arg, "bit0")) {
         __result("face", board_face_bitmap(bit));
+#if defined(TAIKONGREN_HW_DIAG) && (TAIKONGREN_HW_DIAG == 1)
+    } else if (__face_diag(arg)) {
+        return;
+#endif
     } else if (arg[0] >= '0' && arg[0] < '0' + BOARD_FACE_EXPRESSIONS && '\0' == arg[1]) {
         __result("face", board_face_expression((uint8_t)(arg[0] - '0')));
     } else {
@@ -356,12 +488,26 @@ static void __cmd_hw(int argc, char *argv[])
         __keys();
     } else if (0 == strcmp(test, "face")) {
         __face(arg);
+#if defined(TAIKONGREN_HW_DIAG) && (TAIKONGREN_HW_DIAG == 1)
+    } else if (0 == strcmp(test, "p20")) {
+        __p20(arg);
+#endif
     } else if (0 == strcmp(test, "light")) {
         __ambient(arg);
     } else if (0 == strcmp(test, "wifi")) {
         __wifi(arg);
     } else if (0 == strcmp(test, "off")) {
         astro_power_off("command");
+#if defined(TAIKONGREN_HW_DIAG) && (TAIKONGREN_HW_DIAG == 1)
+    } else if (0 == strcmp(test, "lcd") && 0 == strcmp(arg, "wire")) {
+        __lcd_wires();
+#if defined(DIAG_LCD)
+    } else if (0 == strcmp(test, "lcd") && 0 == strcmp(arg, "slow")) {
+        __lcd_slow();
+    } else if (0 == strcmp(test, "lcd") && 0 == strcmp(arg, "stages")) {
+        __lcd_stages();
+#endif
+#endif
 #if defined(DIAG_LCD)
     } else if (0 == strcmp(test, "lcd")) {
         __lcd_fill(arg);
@@ -377,9 +523,13 @@ static void __cmd_hw(int argc, char *argv[])
     } else {
         astro_console_printf("hw batt | keys | off | wifi [network name]");
         astro_console_printf("hw face 0..5|default|on|off|byte0|bit0");
+#if defined(TAIKONGREN_HW_DIAG) && (TAIKONGREN_HW_DIAG == 1)
+        astro_console_printf("hw face test|start|ctrl0..ctrl3|wire|info");
+        astro_console_printf("hw p20 on|off");
+#endif
         astro_console_printf("hw light on|off");
 #if defined(DIAG_LCD)
-        astro_console_printf("hw lcd test|red|green|blue|white|black");
+        astro_console_printf("hw lcd test|portrait|red|green|blue|white|black|wire|slow|stages");
 #endif
 #if defined(DIAG_AUDIO)
         astro_console_printf("hw tone | mic | loop | loop full");
@@ -397,8 +547,9 @@ static void __cmd_talk(int argc, char *argv[])
         return;
     }
     astro_power_activity();
+    bool listening = ASTRO_STATE_LISTEN == astro_state_get();
     astro_chat_press();
-    astro_console_write("talk: speak now");
+    astro_console_write(listening ? "talk: stopped listening" : "talk: speak now");
 }
 
 static void __cmd_net(int argc, char *argv[])

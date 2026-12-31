@@ -1,0 +1,45 @@
+diff --git a/src/tuya_cloud_service/ble/ble_mgr.c b/src/tuya_cloud_service/ble/ble_mgr.c
+--- a/src/tuya_cloud_service/ble/ble_mgr.c
++++ b/src/tuya_cloud_service/ble/ble_mgr.c
+@@ -1106,10 +1106,41 @@ int tuya_ble_deinit(void)
+     return OPRT_OK;
+ }
+ 
++/* Connection steps for pairing problems. Numbers only, never the data. */
++static void ble_event_log(const TAL_BLE_EVT_PARAMS_T *msg)
++{
++    switch (msg->type) {
++    case TAL_BLE_EVT_DISCONNECT:
++        PR_NOTICE("ble event: closed, reason 0x%02x", msg->ble_event.disconnect.reason);
++        break;
++    case TAL_BLE_EVT_MTU_REQUEST:
++        PR_NOTICE("ble event: mtu %d", msg->ble_event.exchange_mtu.mtu);
++        break;
++    case TAL_BLE_EVT_SUBSCRIBE:
++        PR_NOTICE("ble event: subscribe handle %d", msg->ble_event.subscribe.char_handle);
++        break;
++    case TAL_BLE_EVT_WRITE_REQ:
++        PR_NOTICE("ble event: write %d bytes, handle %d", msg->ble_event.write_report.report.len,
++                  msg->ble_event.write_report.peer.char_handle[0]);
++        break;
++    case TAL_BLE_EVT_PERIPHERAL_CONNECT:
++        PR_NOTICE("ble event: open, result %d, write handle %d", msg->ble_event.connect.result,
++                  msg->ble_event.connect.peer.char_handle[TAL_COMMON_WRITE_CHAR_INDEX]);
++        break;
++    case TAL_BLE_EVT_CONN_PARAM_UPDATE:
++        PR_NOTICE("ble event: parameters, time-out %d", msg->ble_event.conn_param.conn.conn_sup_timeout);
++        break;
++    default:
++        break;
++    }
++}
++
+ static void tal_ble_event_on_worq(TAL_BLE_EVT_PARAMS_T *msg)
+ {
+     TAL_BLE_EVT_PARAMS_T *data;
+ 
++    ble_event_log(msg);
++
+     data = ble_event_msg_copy(msg);
+     if (NULL == data) {
+         PR_ERR("ble event msg copy fail");

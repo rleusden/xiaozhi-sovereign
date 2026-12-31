@@ -1,4 +1,4 @@
-menu "Taikongren V1.2 astronaut application"
+menu "Astronaut application"
 
 config APP_CONFIG
     bool

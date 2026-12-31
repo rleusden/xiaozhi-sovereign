@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include "astro_logic.h"
 
+#include <stdio.h>
 #include <string.h>
 
 bool state_track_set(STATE_TRACK_T *track, ASTRO_STATE_E state)
@@ -94,6 +95,65 @@ BATTERY_ACTION_E battery_policy_update(BATTERY_POLICY_T *policy, bool valid, uin
     return BATTERY_ACTION_NONE;
 }
 
+CHARGE_STATE_E charge_state(bool usb_present, bool charging)
+{
+    if (charging) {
+        return CHARGE_STATE_CHARGING;
+    }
+    return usb_present ? CHARGE_STATE_DONE : CHARGE_STATE_NONE;
+}
+
+int charge_name_find(const char *const *names, int count, int state)
+{
+    static const char *const known[][5] = {
+        [CHARGE_STATE_NONE]     = {"none", "not_charging", "uncharged", "discharging", "unplugged"},
+        [CHARGE_STATE_CHARGING] = {"charging", "in_charging", "charge", NULL, NULL},
+        [CHARGE_STATE_DONE]     = {"charge_done", "full", "charged", "fully_charged", "done"},
+    };
+
+    if (NULL == names || state < CHARGE_STATE_NONE || state > CHARGE_STATE_DONE) {
+        return -1;
+    }
+    for (size_t k = 0; k < 5 && known[state][k]; k++) {
+        for (int i = 0; i < count; i++) {
+            if (names[i] && 0 == strcmp(names[i], known[state][k])) {
+                return i;
+            }
+        }
+    }
+    return -1;
+}
+
+void mv_average_add(MV_AVERAGE_T *average, uint32_t mv)
+{
+    average->mv[average->next] = mv;
+    average->next              = (uint8_t)((average->next + 1) % MV_AVERAGE_SIZE);
+    if (average->count < MV_AVERAGE_SIZE) {
+        average->count++;
+    }
+}
+
+uint32_t mv_average_get(const MV_AVERAGE_T *average)
+{
+    uint32_t sum = 0;
+
+    if (average->count < MV_AVERAGE_MIN) {
+        return 0;
+    }
+    for (int i = 0; i < average->count; i++) {
+        sum += average->mv[i];
+    }
+    return sum / average->count;
+}
+
+bool percent_report_due(int sent, int now, uint32_t since_last_ms)
+{
+    if (now < 0 || since_last_ms < PERCENT_REPORT_GAP_MS) {
+        return false; /* unknown is not a report */
+    }
+    return sent < 0 || now - sent >= PERCENT_REPORT_STEP || sent - now >= PERCENT_REPORT_STEP;
+}
+
 IDLE_ACTION_E idle_policy_update(IDLE_POLICY_T *policy, uint32_t now, bool on_battery, bool online, bool active)
 {
     if (online) {
@@ -151,6 +211,56 @@ bool update_approved(const char *offered_md5, const char *approved_md5)
     return '\0' == offered_md5[32] && '\0' == approved_md5[32];
 }
 
+bool pairing_log_text(const char *line, char *out, size_t out_size)
+{
+    static const struct {
+        const char *text;
+        const char *meaning;
+    } messages[] = {
+        {"tuya ble init failed", "1 Bluetooth did not start"},
+        {"ble event:", "Bluetooth"},
+        {"first downlink subpacket", "5 large message starts"},
+        {"rece downlink subpacket", "5 part received"},
+        {"ble channel type", "5 message complete"},
+        {"ble channel", "5 REFUSED"},
+        {"ble unpack overflow", "5 REFUSED: message too large"},
+        {"ble packet size too large", "5 REFUSED: message too large"},
+        {" json parse error", "5 REFUSED: message not readable"},
+        {"malloc err", "OUT OF MEMORY"},
+        {"ble resp finish", "answer sent"},
+        {"ble adv updated", "1 visible for the app"},
+        {"Ble Connected", "2 phone connected"},
+        {"ble dev info: state", "3 phone asked for device information"},
+        {"Ble is paired", "4 Bluetooth pairing accepted, AuthKey matches"},
+        {"ble pair id not match", "4 REFUSED: phone sent another UUID"},
+        {"ble packet decrypt err", "REFUSED: message cannot be decoded, AuthKey probably wrong"},
+        {"ble packet crc err", "REFUSED: message cannot be decoded, AuthKey probably wrong"},
+        {"ble packet len err", "REFUSED: message cannot be decoded, AuthKey probably wrong"},
+        {"ble plaintext frame rejected", "REFUSED: device is already bound"},
+        {"ble recv sn err", "REFUSED: repeated message"},
+        {"ble trsmitr err", "damaged Bluetooth message"},
+        {"bt hal send fail", "answer could not be sent"},
+        {"ble pair timeout", "TIME-OUT: phone did not finish Bluetooth pairing"},
+        {"Ble Disonnected", "phone disconnected"}, /* spelled like this in the SDK */
+        {" json get", "5 REFUSED: Wi-Fi details incomplete"},
+        {"passwd len invalid", "5 REFUSED: empty or too long Wi-Fi password"},
+        {"token len invalid", "5 REFUSED: token length"},
+        {"http active error", "7 ACTIVATION FAILED"},
+        {"atop_base_request error", "cloud request failed"},
+        {"errorMsg:", "cloud says"},
+        {"errorCode:", "cloud says"},
+    };
+
+    for (size_t i = 0; i < sizeof(messages) / sizeof(messages[0]); i++) {
+        const char *found = strstr(line, messages[i].text);
+        if (found) {
+            snprintf(out, out_size, "pair: %s [%.*s]", messages[i].meaning, (int)strcspn(found, "\r\n"), found);
+            return true;
+        }
+    }
+    return false;
+}
+
 bool console_hides(const char *line)
 {
     size_t word = 0;
@@ -171,6 +281,11 @@ bool console_hides(const char *line)
         }
     }
     return false;
+}
+
+bool press_is_short(uint32_t down_ms, uint32_t up_ms)
+{
+    return up_ms - down_ms <= SHORT_PRESS_MAX_MS; /* also right when the clock wraps */
 }
 
 void power_key_guard_update(POWER_KEY_GUARD_T *guard, bool pressed)
